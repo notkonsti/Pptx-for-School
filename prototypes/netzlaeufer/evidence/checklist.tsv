@@ -1,0 +1,27 @@
+L1	broken	evidence/play.png	city grid, towers, water towers, taxis, peds, sunset, jointed hero with V visor, cyan/orange HUD all there; the web line is a straight taut strand, not sagging
+L2	pass	index.html:1239	open city to roam at height and speed; movement-first controls (climb, zip, swing)
+L3	pass	evidence/play.png	orbit camera over the shoulder, mouse turns it, distance and FOV grow with speed (drawWorld)
+F1	pass	evidence/swing.png	pendulum swing on building anchors with release boost and zip (updatePlayer, findAnchor); swing shot shows 109 km/h after a swing
+F2	pass	evidence/play.png	Manhattan grid with setback towers, water towers, instanced cars and pedestrians (buildCars, buildPeds)
+F3	pass	evidence/figures.png	makeHumanoid at 1.8 m with shoulders, elbows, hips, knees; poseHero runs, swings, falls, punches
+F4	pass	index.html:1399	shootWeb wraps enemies into a cocoon (hitEnemy), punch() with 3-hit combo, dodge with i-frames
+F5	pass	evidence/figures.png	Schläger melee windup, Schütze fires bullets from range, Brocken charges and needs wrap plus punches (updateEnemies)
+F6	pass	evidence/play.png	vital and web arcs, altitude ladder, km/h, compass band, rotating radar, objective diamond, zip crosshair
+F7	pass	index.html:1163	robberyCount 10 at random spots away from the hero (pickRobberySpot), then startBoss on the tallest tower
+F8	pass	evidence/play.png	title, pause, results, M mute, Web Audio sfx and wind
+S1	pass	evidence/swing.png	swing in the slice
+S2	pass	index.html:1399	web shots in the slice
+S3	pass	evidence/play.png	open city in the slice
+S4	pass	evidence/play.png	HUD in the slice
+M1	pass	evidence/play.png	starts on a roof near midtown, sunset sky
+M2	pass	evidence/swing.png	the first toast says Leertaste springen, in der Luft halten zum Schwingen
+M3	pass	evidence/swing.png	the release toast appeared, the hero swung and reached 109 km/h
+M4	pass	index.html:1024	firstRobbery 22 s; reaching it takes the player into the 30-45 s window
+M5	not_assessed	-	needs a person to swing there and fight; no shot reaches a robbery
+M6	pass	index.html:1618	updateRobbery shows ÜBERFALL GESTOPPT n/10
+C1	pass	index.html:1140	robberyMix(0) gives 3 Schläger, melee only
+C2	pass	index.html:1140	robberyMix adds Schützen from robbery 3 and Brocken from robbery 5
+C3	pass	evidence/play.png	NETZ arc drains per shot and zip, webRegen refills it
+C4	pass	index.html:1212	knockout() then respawn() on a nearby roof with full health; the robbery restarts
+C5	pass	index.html:1189	startBoss after robberyCount on the Halvorsen tower roof
+C6	pass	index.html:1140	the provisional mark on the Challenge section, not a feature

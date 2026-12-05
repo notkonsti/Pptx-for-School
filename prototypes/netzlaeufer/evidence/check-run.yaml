@@ -1,0 +1,149 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/158.0.0.0"
+time: "2026-12-05 10:22:42"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: fail
+    why: broken
+    evidence: "evidence/play.png"
+    item: "Look: realistisch proportionierte 3D-Stadt, Manhattan-artiges Raster mit Avenues und Straßen, Hochhäuser unterschiedlicher Höhe mit Fensterrastern, Gesimsen, Wassertürmen auf Dächern, Art-déco-Spitzen auf den höchsten Türmen; gelbe Taxis, Autos und Fußgänger auf den Straßen; Sonnenuntergang (warmes Orange am Horizont, blauer Dunst in der Ferne). Held: realistische menschliche Proportionen (ca. 1,8 m, 8 Kopfhöhen), gegliedert mit Rumpf, Kopf, Ober-/Unterarmen, Ober-/Unterschenkeln, eigener Anzug in Mitternachtsblau mit cyan leuchtenden Schaltkreis-Linien und einem leuchtenden V-Visier. Futuristisches HUD in Cyan und Orange: gebogene Lebens- und Netzflüssigkeits-Leisten, Höhenmesser, Geschwindigkeit, Kompassband, Minikarte als Radar, Zielmarkierungen für Überfälle, Fadenkreuz das anzeigt, wo das Netz haftet. Signatur-Detail: das Netz als heller, leicht durchhängender Strang mit Glanz. Jede Figur gezeichnet, keine Emoji, keine einfachen Kreise. *(provisional)*"
+  - id: L2
+    result: pass
+    evidence: "index.html:1239"
+    item: "References: Open-World-Superheldenspiele allgemein (Tempo, Höhe, Stadt als Spielplatz); Mirror's Edge (Bewegung als Spielgefühl). *(guessed)*"
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 3D · Camera: hinter dem Helden über der Schulter, Maus dreht frei (`orbit`), weitet sich mit der Geschwindigkeit. *(provisional)*"
+  - id: F1
+    result: pass
+    evidence: "evidence/swing.png"
+    item: "Netzschwingen mit Pendelphysik an Gebäudekanten, Abspringen mit Schwung, Zip-Netz"
+  - id: F2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Offene Stadt im Manhattan-Raster mit realistischen Hochhäusern, Wassertürmen, Verkehr und Fußgängern"
+  - id: F3
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Realistisch proportionierter, gegliederter Held mit Animation (laufen, schwingen, fallen, schlagen)"
+  - id: F4
+    result: pass
+    evidence: "index.html:1399"
+    item: "Netzschuss, der Gegner einwickelt, plus Schlag und Ausweichen"
+  - id: F5
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "3 Gegnerarten, jede greift anders an: Schläger (Nahkampf), Schütze (Fernkampf), Brute (schwer, Ansturm)"
+  - id: F6
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Futuristisches HUD: Leben, Netzflüssigkeit, Höhe, Tempo, Kompass, Radar-Minikarte, Ziel-Marker, Haft-Fadenkreuz"
+  - id: F7
+    result: pass
+    evidence: "index.html:1163"
+    item: "10 Überfälle an wechselnden Orten und ein Bosskampf"
+  - id: F8
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Start, Pause, Ergebnis, Stumm-Schalter, Ton über Web Audio"
+  - id: S1
+    result: pass
+    evidence: "evidence/swing.png"
+    item: "Netzschwingen · in the slice"
+  - id: S2
+    result: pass
+    evidence: "index.html:1399"
+    item: "Netze auf Leute schießen · in the slice"
+  - id: S3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Open World Stadt · in the slice"
+  - id: S4
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Futuristisches HUD · in the slice"
+  - id: M1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Man steht auf einem Dach mitten in der Stadt, der Sonnenuntergang vor sich."
+  - id: M2
+    result: pass
+    evidence: "evidence/swing.png"
+    item: "Ein Hinweis zeigt: Leertaste springen, in der Luft gedrückt halten zum Schwingen."
+  - id: M3
+    result: pass
+    evidence: "evidence/swing.png"
+    item: "Man springt vom Dach, hält Leertaste, das Netz schießt nach oben an eine Hauskante und man pendelt über die Avenue; loslassen schleudert einen nach vorn."
+  - id: M4
+    result: pass
+    evidence: "index.html:1024"
+    item: "Nach ca."
+  - id: M5
+    result: not_run
+    mark: not assessed
+    why: "needs a person to swing there and fight; no shot reaches a robbery"
+    item: "30-45 s erscheint ein orangefarbener Marker \"ÜBERFALL\" im HUD und auf dem Kompassband; man schwingt hin, landet, schießt mit Linksklick Netze auf die Gangster, bis sie eingewickelt sind, und schlägt den letzten."
+  - id: M6
+    result: pass
+    evidence: "index.html:1618"
+    item: "\"ÜBERFALL GESTOPPT 1/10\"."
+  - id: C1
+    result: pass
+    evidence: "index.html:1140"
+    item: "Der erste Überfall (3 Schläger) kommt in der ersten Minute; sie greifen im Nahkampf an."
+  - id: C2
+    result: pass
+    evidence: "index.html:1140"
+    item: "Ab Überfall 3 kommen Schützen mit Pistolen (Projektile, denen man ausweichen muss), ab Überfall 5 schwere Brutes, die viele Netze brauchen und nur durch Schläge nach dem Einwickeln fallen."
+  - id: C3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Netzflüssigkeit ist begrenzt und lädt langsam nach."
+  - id: C4
+    result: pass
+    evidence: "index.html:1212"
+    item: "Bei 0 Leben: Held landet auf dem nächsten Dach mit voller Gesundheit, der aktuelle Überfall setzt sich zurück."
+  - id: C5
+    result: pass
+    evidence: "index.html:1189"
+    item: "Nach 10 Überfällen erscheint der Boss auf dem höchsten Turm."
+  - id: C6
+    result: pass
+    evidence: "index.html:1140"
+    item: "*(provisional)*"
+measures:
+  - id: step-time
+    value: 3.600
+    unit: ms
+    by: browser
+    detail: "mean 0.464 ms, slowest 3.600 ms, 368 steps"

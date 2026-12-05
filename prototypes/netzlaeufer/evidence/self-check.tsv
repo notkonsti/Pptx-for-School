@@ -1,0 +1,72 @@
+time	2026-12-05 10:22:42
+keep	lines	0	pinned	0
+checklist	L1	unlisted	-	Look: realistisch proportionierte 3D-Stadt, Manhattan-artiges Raster mit Avenues und Straßen, Hochhäuser unterschiedlicher Höhe mit Fensterrastern, Gesimsen, Wassertürmen auf Dächern, Art-déco-Spitzen auf den höchsten Türmen; gelbe Taxis, Autos und Fußgänger auf den Straßen; Sonnenuntergang (warmes Orange am Horizont, blauer Dunst in der Ferne). Held: realistische menschliche Proportionen (ca. 1,8 m, 8 Kopfhöhen), gegliedert mit Rumpf, Kopf, Ober-/Unterarmen, Ober-/Unterschenkeln, eigener Anzug in Mitternachtsblau mit cyan leuchtenden Schaltkreis-Linien und einem leuchtenden V-Visier. Futuristisches HUD in Cyan und Orange: gebogene Lebens- und Netzflüssigkeits-Leisten, Höhenmesser, Geschwindigkeit, Kompassband, Minikarte als Radar, Zielmarkierungen für Überfälle, Fadenkreuz das anzeigt, wo das Netz haftet. Signatur-Detail: das Netz als heller, leicht durchhängender Strang mit Glanz. Jede Figur gezeichnet, keine Emoji, keine einfachen Kreise. *(provisional)*	
+checklist	L2	unlisted	-	References: Open-World-Superheldenspiele allgemein (Tempo, Höhe, Stadt als Spielplatz); Mirror's Edge (Bewegung als Spielgefühl). *(guessed)*	
+checklist	L3	unlisted	-	View: 3D · Camera: hinter dem Helden über der Schulter, Maus dreht frei (`orbit`), weitet sich mit der Geschwindigkeit. *(provisional)*	
+checklist	F1	unlisted	-	Netzschwingen mit Pendelphysik an Gebäudekanten, Abspringen mit Schwung, Zip-Netz	
+checklist	F2	unlisted	-	Offene Stadt im Manhattan-Raster mit realistischen Hochhäusern, Wassertürmen, Verkehr und Fußgängern	
+checklist	F3	unlisted	-	Realistisch proportionierter, gegliederter Held mit Animation (laufen, schwingen, fallen, schlagen)	
+checklist	F4	unlisted	-	Netzschuss, der Gegner einwickelt, plus Schlag und Ausweichen	
+checklist	F5	unlisted	-	3 Gegnerarten, jede greift anders an: Schläger (Nahkampf), Schütze (Fernkampf), Brute (schwer, Ansturm)	
+checklist	F6	unlisted	-	Futuristisches HUD: Leben, Netzflüssigkeit, Höhe, Tempo, Kompass, Radar-Minikarte, Ziel-Marker, Haft-Fadenkreuz	
+checklist	F7	unlisted	-	10 Überfälle an wechselnden Orten und ein Bosskampf	
+checklist	F8	unlisted	-	Start, Pause, Ergebnis, Stumm-Schalter, Ton über Web Audio	
+checklist	S1	unlisted	-	Netzschwingen · in the slice	
+checklist	S2	unlisted	-	Netze auf Leute schießen · in the slice	
+checklist	S3	unlisted	-	Open World Stadt · in the slice	
+checklist	S4	unlisted	-	Futuristisches HUD · in the slice	
+checklist	M1	unlisted	-	Man steht auf einem Dach mitten in der Stadt, der Sonnenuntergang vor sich.	
+checklist	M2	unlisted	-	Ein Hinweis zeigt: Leertaste springen, in der Luft gedrückt halten zum Schwingen.	
+checklist	M3	unlisted	-	Man springt vom Dach, hält Leertaste, das Netz schießt nach oben an eine Hauskante und man pendelt über die Avenue; loslassen schleudert einen nach vorn.	
+checklist	M4	unlisted	-	Nach ca.	
+checklist	M5	unlisted	-	30-45 s erscheint ein orangefarbener Marker "ÜBERFALL" im HUD und auf dem Kompassband; man schwingt hin, landet, schießt mit Linksklick Netze auf die Gangster, bis sie eingewickelt sind, und schlägt den letzten.	
+checklist	M6	unlisted	-	"ÜBERFALL GESTOPPT 1/10".	
+checklist	C1	unlisted	-	Der erste Überfall (3 Schläger) kommt in der ersten Minute; sie greifen im Nahkampf an.	
+checklist	C2	unlisted	-	Ab Überfall 3 kommen Schützen mit Pistolen (Projektile, denen man ausweichen muss), ab Überfall 5 schwere Brutes, die viele Netze brauchen und nur durch Schläge nach dem Einwickeln fallen.	
+checklist	C3	unlisted	-	Netzflüssigkeit ist begrenzt und lädt langsam nach.	
+checklist	C4	unlisted	-	Bei 0 Leben: Held landet auf dem nächsten Dach mit voller Gesundheit, der aktuelle Überfall setzt sich zurück.	
+checklist	C5	unlisted	-	Nach 10 Überfällen erscheint der Boss auf dem höchsten Turm.	
+checklist	C6	unlisted	-	*(provisional)*	
+webgl	ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)
+browser	HeadlessChrome/158.0.0.0
+console	play	2926	[.WebGL-0x243c00343000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+scene	play	0	title
+scene	play	1	play
+digits	log	500 18px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	4.342
+digits	log	bold 13px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	3.187
+digits	log	800 18px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	4.509
+digits	log	bold 14px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	3.432
+digits	log	600 13px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	3.161
+digits	log	800 17px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	4.258
+digits	log	800 44px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	11.021
+digits	log	600 19px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	4.62
+digits	log	bold 15px "Segoe UI", "Helvetica Neue", Arial, sans-serif	proportional	3.677
+measure	step-time	play	0.464	3.600	368
+lane	play	stop	6.1	1588
+console	play	0	[.WebGL-0x243c00343000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+console	play	0	[.WebGL-0x243c00343000]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+uncaught	play	0
+text	play	canvas	740,27,751,38	22.5	8.59	inside	N
+text	play	canvas	423,27,439,38	22.5	17.83	inside	W
+text	play	canvas	574,27,603,38	22.5	17.83	inside	NW
+text	play	canvas	1104,226,1214,237	19.5	15.45	inside	RADAR 160 m
+text	play	canvas	100,633,135,648	27.0	18.86	inside	100
+text	play	canvas	206,571,259,582	22.5	15.39	inside	VITAL
+text	play	canvas	206,593,253,604	22.5	19.63	inside	NETZ
+text	play	canvas	259,593,301,605	22.5	19.63	inside	100%
+text	play	canvas	206,617,260,628	22.5	8.92	inside	WAND
+text	play	canvas	1220,434,1228,445	19.5	14.87	inside	0
+text	play	canvas	1211,324,1228,335	19.5	14.87	inside	50
+text	play	canvas	1181,265,1228,279	19.5	14.81	inside	HÖHE
+text	play	canvas	1184,538,1227,551	25.5	18.87	inside	14 m
+text	play	canvas	1092,620,1118,654	64.5	18.87	inside	0
+text	play	canvas	1130,647,1178,660	22.5	14.81	inside	KM/H
+text	play	canvas	50,44,266,59	22.5	14.81	inside	NETZLÄUFER · NOTRUF
+text	play	canvas	51,71,287,91	28.5	18.87	inside	Lage ruhig · Funk in 16 s
+text	play	canvas	50,133,140,146	22.5	16.59	inside	PUNKTE 0
+text	play	canvas	670,375,749,386	22.5	15.39	inside	E ZIP 2 m
+text	play	canvas	335,520,944,541	30.0	18.87	inside	Klettern: W halten · Shift schneller · Leertaste abspringen
+text	play	canvas	381,560,899,581	30.0	18.87	inside	Loslassen = abspringen mit Schwung · W steuert
+screen	play	drawn
+shot	play	prototypes/netzlaeufer/evidence/play.png
+responds	changed	64
