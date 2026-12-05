@@ -112,7 +112,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && scene === 'play') scene = 'pause';
 });
 addEventListener('mousemove', e => {
-  if (!locked) return;
+  if (!locked && !(e.buttons && scene === 'play')) return; // no pointer lock (an embedded page): drag to look
   mouseDX += e.movementX || 0; mouseDY += e.movementY || 0;
 });
 
