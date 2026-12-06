@@ -17,6 +17,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,12 +68,22 @@ import kotlinx.coroutines.delay
 fun LiveScreen() {
     val ctx = LocalContext.current
     val bg = LocalBackground.current
+    val scope = rememberCoroutineScope()
     var groups by remember { mutableStateOf<Map<Category, List<LiveChannel>>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Category?>(null) }
     var focusedChannel by remember { mutableStateOf<LiveChannel?>(null) }
     var manage by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
+    // true = in einer Kategorie: Kategorien ausblenden, nur Sender zeigen
+    var inside by remember { mutableStateOf(false) }
+    val catFocus = remember { FocusRequester() }
+    val listFocus = remember { FocusRequester() }
+    fun leave() {
+        inside = false
+        scope.launch { delay(60); runCatching { catFocus.requestFocus() } }
+    }
+    BackHandler(enabled = inside) { leave() }
 
     LaunchedEffect(reload) {
         error = null
@@ -78,7 +100,8 @@ fun LiveScreen() {
 
     Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 34.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Title("Live-TV", groups?.let { "${it.values.sumOf { l -> l.size }} Sender" })
+            if (inside) Title(selected?.name ?: "Live-TV", "${selected?.let { groups?.get(it)?.size } ?: 0} Sender · ◀ Kategorien")
+            else Title("Live-TV", groups?.let { "${it.values.sumOf { l -> l.size }} Sender" })
             Spacer(Modifier.width(28.dp))
             GlassButton("Kategorien", { manage = true }, icon = Icons.Outlined.Tune, primary = true)
             Spacer(Modifier.width(12.dp))
@@ -91,23 +114,39 @@ fun LiveScreen() {
             g == null -> Loading(text = "Senderliste wird geladen …")
             g.isEmpty() -> ErrorBox("Keine Kategorie aktiviert. Über „Kategorien“ auswählen.", { manage = true })
             else -> Row(Modifier.fillMaxSize()) {
-                CategoryColumn(g.keys.toList(), selected, { selected = it }, width = 230.dp, counts = g.mapKeys { it.key.id }.mapValues { it.value.size })
-                Spacer(Modifier.width(14.dp))
+                if (!inside) {
+                    CategoryColumn(
+                        g.keys.toList(), selected, { selected = it }, width = 360.dp,
+                        counts = g.mapKeys { it.key.id }.mapValues { it.value.size },
+                        selectedFocus = catFocus,
+                        onEnter = { runCatching { listFocus.requestFocus() } }, // Fokus zuerst in die Liste → dann blenden die Kategorien aus
+                    )
+                    Spacer(Modifier.width(18.dp))
+                }
                 val channels = selected?.let { g[it] }.orEmpty()
                 val listState = rememberLazyListState()
                 LaunchedEffect(selected) { listState.scrollToItem(0) }
-                LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = listState, verticalArrangement = Arrangement.spacedBy(6.dp),
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .onFocusChanged { if (it.hasFocus) inside = true }
+                        .onPreviewKeyEvent { e ->
+                            if (inside && e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { leave(); true } else false
+                        },
+                    state = listState, verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(vertical = 4.dp, horizontal = 6.dp)) {
-                    items(channels, key = { it.id }) { ch ->
-                        ChannelRow(ch, onFocus = { focusedChannel = ch }) {
+                    itemsIndexed(channels, key = { _, it -> it.id }) { idx, ch ->
+                        ChannelRow(ch, onFocus = { focusedChannel = ch },
+                            modifier = if (idx == 0) Modifier.focusRequester(listFocus) else Modifier) {
                             PlayerQueue.groups = g
                             PlayerQueue.startChannelId = ch.id
                             ctx.startActivity(Intent(ctx, PlayerActivity::class.java).putExtra("mode", "live"))
                         }
                     }
                 }
-                Spacer(Modifier.width(14.dp))
-                ChannelInfoPanel(focusedChannel, Modifier.width(290.dp).fillMaxHeight())
+                if (inside) {
+                    Spacer(Modifier.width(18.dp))
+                    ChannelInfoPanel(focusedChannel, Modifier.width(400.dp).fillMaxHeight())
+                }
             }
         }
     }
@@ -115,7 +154,7 @@ fun LiveScreen() {
 }
 
 @Composable
-private fun ChannelRow(ch: LiveChannel, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun ChannelRow(ch: LiveChannel, onFocus: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     var now by remember(ch.id) { mutableStateOf(Epg.cachedNow(ch)) }
     LaunchedEffect(ch.id) {
@@ -123,7 +162,7 @@ private fun ChannelRow(ch: LiveChannel, onFocus: () -> Unit, onClick: () -> Unit
         now = Epg.forChannel(ch).firstOrNull { it.start <= System.currentTimeMillis() }
     }
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(74.dp)
             .focusCard(onClick, zoom = 1.02f, onFocus = onFocus, focusedState = { f = it })
@@ -132,8 +171,8 @@ private fun ChannelRow(ch: LiveChannel, onFocus: () -> Unit, onClick: () -> Unit
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("${ch.number}", color = if (f) JC.Accent else JC.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.width(42.dp))
-        ChannelLogo(ch, Modifier.width(80.dp).height(48.dp))
+            modifier = Modifier.width(52.dp))
+        ChannelLogo(ch, Modifier.width(88.dp).height(50.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(ch.displayName, color = JC.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

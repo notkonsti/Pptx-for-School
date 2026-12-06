@@ -19,7 +19,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,6 +93,16 @@ private fun Catalog(section: Section) {
     var loadingItems by remember { mutableStateOf(false) }
     var openMovie by remember { mutableStateOf<VodItem?>(null) }
     var openSeries by remember { mutableStateOf<SeriesItem?>(null) }
+    val scope = rememberCoroutineScope()
+    var inside by remember(section) { mutableStateOf(false) }
+    val catFocus = remember { FocusRequester() }
+    val gridFocus = remember { FocusRequester() }
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    fun leave() {
+        inside = false
+        scope.launch { delay(60); runCatching { catFocus.requestFocus() } }
+    }
+    BackHandler(enabled = inside) { leave() }
 
     LaunchedEffect(section, reload) {
         error = null
@@ -102,7 +122,7 @@ private fun Catalog(section: Section) {
 
     Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 34.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Title(section.title, selected?.name)
+            Title(if (inside) selected?.name ?: section.title else section.title, if (inside) "◀ Kategorien" else selected?.name)
             Spacer(Modifier.width(28.dp))
             GlassButton("Kategorien", { manage = true }, icon = Icons.Outlined.Tune, primary = true)
         }
@@ -113,21 +133,33 @@ private fun Catalog(section: Section) {
             c == null -> Loading()
             c.isEmpty() -> ErrorBox("Keine Kategorie aktiviert. Über „Kategorien“ auswählen.", { manage = true })
             else -> Row(Modifier.fillMaxSize()) {
-                CategoryColumn(c, selected, { selected = it }, width = 240.dp)
-                Spacer(Modifier.width(22.dp))
+                if (!inside) {
+                    CategoryColumn(
+                        c, selected, { selected = it }, width = 360.dp, selectedFocus = catFocus,
+                        onEnter = { runCatching { gridFocus.requestFocus() } },
+                    )
+                    Spacer(Modifier.width(22.dp))
+                }
                 val posters = if (section == Section.MOVIES) movies.map { Poster(it.id, it.name, it.poster, it.rating) }
                 else series.map { Poster(it.id, it.name, it.cover, it.rating) }
                 if (loadingItems && posters.isEmpty()) Loading(Modifier.weight(1f))
                 else {
                     val grid = rememberLazyGridState()
                     LaunchedEffect(selected) { grid.scrollToItem(0) }
+                    val cols = if (inside) 7 else 4
                     LazyVerticalGrid(
-                        GridCells.Adaptive(150.dp), state = grid, modifier = Modifier.weight(1f).fillMaxHeight(),
+                        GridCells.Fixed(cols), state = grid,
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .onFocusChanged { if (it.hasFocus) inside = true }
+                            .onPreviewKeyEvent { e ->
+                                if (inside && e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && focusedIndex % cols == 0) { leave(); true } else false
+                            },
                         horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
                         contentPadding = PaddingValues(10.dp),
                     ) {
-                        items(posters, key = { it.id }) { p ->
-                            PosterCard(p, onFocus = { bg.image = p.image }) {
+                        itemsIndexed(posters, key = { _, it -> it.id }) { idx, p ->
+                            PosterCard(p, onFocus = { focusedIndex = idx },
+                                modifier = if (idx == 0) Modifier.focusRequester(gridFocus) else Modifier) {
                                 if (section == Section.MOVIES) openMovie = movies.firstOrNull { it.id == p.id }
                                 else openSeries = series.firstOrNull { it.id == p.id }
                             }
@@ -143,9 +175,9 @@ private fun Catalog(section: Section) {
 }
 
 @Composable
-private fun PosterCard(p: Poster, onFocus: () -> Unit, onClick: () -> Unit) {
+private fun PosterCard(p: Poster, onFocus: () -> Unit, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
-    Column(Modifier.focusCard(onClick, zoom = 1.07f, onFocus = onFocus, focusedState = { f = it })) {
+    Column(modifier.focusCard(onClick, zoom = 1.07f, onFocus = onFocus, focusedState = { f = it })) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(JC.Card)) {
             if (p.image != null) AsyncImage(p.image, p.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             else Text(p.title, color = JC.TextDim, modifier = Modifier.align(Alignment.Center).padding(10.dp))

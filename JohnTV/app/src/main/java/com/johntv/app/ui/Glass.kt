@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -37,9 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
@@ -95,13 +92,13 @@ fun GlassButton(
 fun GlassPanel(
     modifier: Modifier = Modifier,
     radius: Dp = 24.dp,
-    tint: Color = Color(0xFF0A1322).copy(alpha = 0.55f),
+    tint: Color = Color(0xFF0E1A2C).copy(alpha = 0.82f),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalBackdrop.current
     Box(
         modifier
-            .glass(backdrop, Color.Transparent, RoundedRectangle(radius), surface = tint, blurRadius = 24.dp, lens = false)
+            .glass(backdrop, Color.Transparent, RoundedRectangle(radius), surface = tint, lens = false)
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(radius)),
         content = content,
     )
@@ -128,33 +125,34 @@ fun GlassToggle(checked: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Leichte Variante: Nur Buttons (lens = true) nutzen das echte Liquid-Glass-Rendering –
+ * ohne Blur und ohne Farbfilter (das sind die teuren Effekte). Panels & Schalter werden
+ * als einfache halbtransparente Fläche gezeichnet, damit die Oberfläche flüssig bleibt.
+ */
 private fun Modifier.glass(
     backdrop: Backdrop?,
     tint: Color,
     shape: androidx.compose.ui.graphics.Shape,
     surface: Color = Color.Unspecified,
-    blurRadius: Dp = 3.dp,
+    @Suppress("UNUSED_PARAMETER") blurRadius: Dp = 0.dp,
     lens: Boolean = true,
 ): Modifier {
-    if (backdrop == null) {
-        return this.then(Modifier.background(if (tint != Color.Transparent) tint else surface, shape))
+    if (backdrop == null || !lens) {
+        val base = if (surface != Color.Unspecified) surface else Color.Transparent
+        return this
+            .background(base, shape)
+            .then(if (tint.alpha > 0f) Modifier.background(tint, shape) else Modifier)
     }
     return this.drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
-        effects = {
-            vibrancy()
-            blur(blurRadius.toPx())
-            if (lens) lens(12.dp.toPx(), 24.dp.toPx())
-        },
+        effects = { lens(10.dp.toPx(), 18.dp.toPx()) },
         highlight = { Highlight.Default },
+        shadow = null,
         onDrawSurface = {
-            if (tint.alpha > 0f) {
-                drawRect(tint, blendMode = BlendMode.Hue)
-                drawRect(tint.copy(alpha = tint.alpha * 0.75f))
-            }
+            if (tint.alpha > 0f) drawRect(tint.copy(alpha = tint.alpha * 0.8f))
             if (surface != Color.Unspecified) drawRect(surface)
         },
     )
 }
-

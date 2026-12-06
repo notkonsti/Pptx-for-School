@@ -103,6 +103,7 @@ fun SettingsScreen() {
 
         Card("Wiedergabe") {
             Text("Live-Stream-Format (bei Problemen wechselt der Player automatisch)", color = JC.TextDim, fontSize = 15.sp)
+            Text(ffmpegStatus(), color = JC.TextFaint, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GlassButton("MPEG-TS (.ts)", { format = "ts"; Prefs.liveFormat = "ts" }, selected = format == "ts")
                 GlassButton("HLS (.m3u8)", { format = "m3u8"; Prefs.liveFormat = "m3u8" }, selected = format == "m3u8")
@@ -126,12 +127,11 @@ fun SettingsScreen() {
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.john), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
+            Avatar(64)
             Spacer(Modifier.width(16.dp))
             Column {
                 Logo(26)
-                Text("Version 1.0 · für Google TV Streamer (4K)", color = JC.TextFaint, fontSize = 13.sp)
+                Text("Version ${com.johntv.app.BuildConfig.VERSION_NAME} · für Google TV Streamer (4K)", color = JC.TextFaint, fontSize = 13.sp)
                 Text("Logos: tv-logo/tv-logos · Glas-Effekt: Kyant0/AndroidLiquidGlass", color = JC.TextFaint, fontSize = 13.sp)
             }
         }
@@ -167,3 +167,9 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, type
         modifier = Modifier.fillMaxWidth(0.7f).background(androidx.compose.ui.graphics.Color.Transparent),
     )
 }
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun ffmpegStatus(): String =
+    if (androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable())
+        "Software-Tondecoder (FFmpeg ${androidx.media3.decoder.ffmpeg.FfmpegLibrary.getVersion()}): aktiv – MP2, AC3, E-AC3, DTS, AAC-LATM …"
+    else "Software-Tondecoder (FFmpeg): nicht verfügbar"

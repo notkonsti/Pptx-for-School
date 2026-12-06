@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,7 +61,6 @@ import com.johntv.app.data.EpgEntry
 import com.johntv.app.data.LiveChannel
 import com.johntv.app.ui.ChannelLogo
 import com.johntv.app.ui.JC
-import com.johntv.app.ui.Logo
 import com.johntv.app.ui.focusCard
 import com.johntv.app.ui.hm
 import kotlinx.coroutines.delay
@@ -133,68 +133,56 @@ private fun InfoBar(a: PlayerActivity, ch: LiveChannel, epg: List<EpgEntry>) {
     val res = a.videoSize?.height?.let { h ->
         when { h >= 2000 -> "UHD"; h >= 1000 -> "FHD"; h >= 700 -> "HD"; h > 0 -> "SD"; else -> null }
     }
-    Box(
-        Modifier.fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.92f))))
-            .padding(start = 60.dp, end = 60.dp, bottom = 40.dp, top = 80.dp)
-    ) {
+    // Kompakter Infobalken unten (ca. 1/5 der Bildhöhe)
+    Box(Modifier.fillMaxWidth().padding(horizontal = 90.dp, vertical = 28.dp), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp))
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp)).padding(22.dp),
+            Modifier.widthIn(max = 1100.dp).fillMaxWidth().background(Panel, RoundedCornerShape(16.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(110.dp)) {
-                Text("${ch.number}", color = JC.Accent, fontSize = 52.sp, fontWeight = FontWeight.Black)
-                Text(ch.country?.code?.uppercase() ?: "", color = JC.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-            ChannelLogo(ch, Modifier.width(150.dp).height(84.dp))
-            Spacer(Modifier.width(24.dp))
+            Text("${ch.number}", color = JC.Accent, fontSize = 30.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.widthIn(min = 54.dp))
+            Spacer(Modifier.width(10.dp))
+            ChannelLogo(ch, Modifier.width(86.dp).height(48.dp))
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(ch.displayName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Text(ch.displayName, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     res?.let { Badge(it) }
                     if (ch.hasArchive) Badge("Archiv")
                 }
-                Text(a.groupName(), color = JC.TextDim, fontSize = 14.sp)
-                Spacer(Modifier.height(10.dp))
                 if (now != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("JETZT", color = JC.Live, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(70.dp))
-                        Text("${now.start.hm()} – ${now.end.hm()}", color = JC.TextDim, fontSize = 15.sp, modifier = Modifier.width(130.dp))
-                        Text(now.title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                        Text("${now.start.hm()}–${now.end.hm()}", color = JC.TextDim, fontSize = 13.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(now.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     LinearProgressIndicator(progress = { now.progress(clock) }, color = JC.Accent, trackColor = Color.White.copy(alpha = 0.15f),
-                        modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)), drawStopIndicator = {})
-                    if (now.description.isNotBlank()) {
-                        Text(now.description, color = JC.TextDim, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
+                        modifier = Modifier.padding(vertical = 5.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)), drawStopIndicator = {})
                 } else {
-                    Text("Keine Programminformation", color = JC.TextDim, fontSize = 16.sp)
+                    Text("Keine Programminformation", color = JC.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
                 }
                 next?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Row {
-                        Text("DANACH", color = JC.TextFaint, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(70.dp))
-                        Text(it.start.hm(), color = JC.TextDim, fontSize = 15.sp, modifier = Modifier.width(130.dp))
-                        Text(it.title, color = JC.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Danach ${it.start.hm()}", color = JC.TextFaint, fontSize = 12.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(it.title, color = JC.TextDim, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            Spacer(Modifier.width(24.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(clock)),
-                    color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Logo(18)
-            }
+            Spacer(Modifier.width(16.dp))
+            Text(java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(java.util.Date(clock)),
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
 private fun Badge(t: String) {
-    Spacer(Modifier.width(10.dp))
-    Text(t, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+    Spacer(Modifier.width(8.dp))
+    Text(t, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
 }
 
@@ -212,7 +200,7 @@ private fun ChannelListOverlay(a: PlayerActivity) {
         runCatching { focus.requestFocus() }
     }
     Column(
-        Modifier.width(560.dp).fillMaxHeight().background(
+        Modifier.width(480.dp).fillMaxHeight().background(
             Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.95f), Color.Black.copy(alpha = 0.75f)))
         ).padding(24.dp)
     ) {
@@ -222,7 +210,7 @@ private fun ChannelListOverlay(a: PlayerActivity) {
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
             Text("▶", color = JC.TextDim, fontSize = 18.sp)
         }
-        Text("${list.size} Sender · ◀ ▶ Kategorie wechseln", color = JC.TextFaint, fontSize = 13.sp)
+        Text("${list.size} Sender · ◀ ▶ Kategorie · Grün/Audio-Taste = Tonspur", color = JC.TextFaint, fontSize = 13.sp)
         Spacer(Modifier.height(12.dp))
         LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(4.dp), contentPadding = PaddingValues(4.dp)) {
             itemsIndexed(list, key = { _, c -> c.id }) { i, ch ->

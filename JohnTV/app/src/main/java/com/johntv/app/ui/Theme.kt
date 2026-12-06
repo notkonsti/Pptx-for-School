@@ -3,7 +3,10 @@ package com.johntv.app.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 object JC {
     val Bg = Color(0xFF080E18)
@@ -18,8 +21,19 @@ object JC {
     val Live = Color(0xFFE5484D)
 }
 
+/** Gesamte Oberfläche kompakter darstellen (1.0 = Standardgröße). */
+const val UI_SCALE = 0.82f
+
 @Composable
 fun JohnTheme(content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density * UI_SCALE, d.fontScale)) {
+        JohnMaterial(content)
+    }
+}
+
+@Composable
+private fun JohnMaterial(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = JC.Accent,

@@ -41,6 +41,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,8 +128,10 @@ fun CategoryColumn(
     modifier: Modifier = Modifier,
     width: Dp = 270.dp,
     counts: Map<String, Int> = emptyMap(),
+    selectedFocus: FocusRequester? = null,
+    onEnter: ((Category) -> Unit)? = null,
 ) {
-    val state = rememberLazyListState()
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = categories.indexOfFirst { it.id == selected?.id }.coerceAtLeast(0))
     LazyColumn(modifier.width(width), state = state, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(categories, key = { _, c -> c.id }) { _, c ->
             var f by remember { mutableStateOf(false) }
@@ -132,7 +139,11 @@ fun CategoryColumn(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .focusCard(onClick = { onSelect(c) }, zoom = 1.02f, onFocus = { onSelect(c) }, focusedState = { f = it })
+                    .then(if (isSel && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
+                    .onPreviewKeyEvent { e ->
+                        if (onEnter != null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onSelect(c); onEnter(c); true } else false
+                    }
+                    .focusCard(onClick = { onSelect(c); onEnter?.invoke(c) }, zoom = 1.02f, onFocus = { onSelect(c) }, focusedState = { f = it })
                     .background(if (f) JC.Accent.copy(alpha = 0.25f) else if (isSel) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.03f))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

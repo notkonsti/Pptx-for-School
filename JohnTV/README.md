@@ -1,5 +1,15 @@
 # JohnTV – IPTV-Player für Google TV Streamer (4K)
 
+Aktuelle Version: **1.2**
+
+## Änderungen 1.2
+- Ton/Bild-Fix: FFmpeg-Software-Tondecoder (MP2, AC3, E-AC3, DTS …), TS-Streams ohne IDR-Keyframes,
+  Watchdog verbindet bei schwarzem Bild automatisch neu (TS ↔ HLS), Audiospur-Wechsel (grüne / Audio-Taste)
+- Neues Startbild mit freigestellter Person und JohnTV-Logo, neues Banner & Icon
+- Flüssigere Oberfläche: leichtere Liquid-Glass-Buttons (nur Linse), R8-optimierter Release-Build
+- Kompaktere Oberfläche; in einer Kategorie werden die Kategorien ausgeblendet (◀ / Zurück blendet sie wieder ein)
+- Kleinerer Kanal-Infobalken im Player
+
 Fertige App: `release/JohnTV.apk` (mit Debug-Schlüssel signiert, zum Sideloaden).
 
 ## Installation auf dem Google TV Streamer

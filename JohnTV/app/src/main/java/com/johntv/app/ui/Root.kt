@@ -63,7 +63,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.johntv.app.BuildConfig
 import com.johntv.app.R
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.PlayArrow
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
@@ -100,28 +103,80 @@ fun SplashScreen() {
     var start by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { start = true }
     val a by animateFloatAsState(if (start) 1f else 0f, tween(900), label = "a")
-    val sc by animateFloatAsState(if (start) 1f else 1.08f, tween(1400), label = "s")
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Image(
-            painterResource(R.drawable.john), null,
-            modifier = Modifier.fillMaxHeight().align(Alignment.CenterEnd).padding(end = 40.dp).scale(sc).alpha(a),
-            contentScale = ContentScale.Fit,
+    val personA by animateFloatAsState(if (start) 1f else 0f, tween(1200, delayMillis = 150), label = "pa")
+    val sc by animateFloatAsState(if (start) 1f else 1.06f, tween(2400), label = "s")
+    val slide by animateFloatAsState(if (start) 0f else 40f, tween(900), label = "x")
+    val progress by animateFloatAsState(if (start) 1f else 0f, tween(2400), label = "p")
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(Color(0xFF04070D), Color(0xFF081424), Color(0xFF0B2236)))
         )
+    ) {
+        // Lichtschein hinter der Person
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.85f), 0.7f to Color.Transparent)
-            )
+            Modifier.fillMaxHeight().fillMaxWidth(0.75f).align(Alignment.CenterEnd).alpha(personA)
+                .background(Brush.radialGradient(listOf(JC.Accent.copy(alpha = 0.38f), JC.AccentDark.copy(alpha = 0.10f), Color.Transparent)))
         )
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 90.dp).alpha(a)) {
-            Text(
-                buildAnnotatedString {
-                    append("John")
-                    withStyle(SpanStyle(color = JC.Accent)) { append("TV") }
-                },
-                color = Color.White, fontSize = 150.sp, fontWeight = FontWeight.Black, letterSpacing = (-4).sp,
-            )
-            Text("Live-TV · Filme · Serien · Nachrichten", color = JC.TextDim, fontSize = 24.sp)
+        // Person (freigestellt)
+        Image(
+            painterResource(R.drawable.john_cutout), "John",
+            modifier = Modifier.fillMaxHeight(0.96f).align(Alignment.BottomEnd).padding(end = 30.dp).scale(sc).alpha(personA),
+            contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd,
+        )
+        // Abdunklung links für gute Lesbarkeit
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xFF04070D), 0.38f to Color(0xFF04070D).copy(alpha = 0.7f), 0.6f to Color.Transparent)))
+        Box(Modifier.fillMaxWidth().height(140.dp).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF04070D)))))
+
+        Column(Modifier.align(Alignment.CenterStart).padding(start = 100.dp).offset(x = slide.dp).alpha(a)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppMark(76)
+                Spacer(Modifier.width(26.dp))
+                Text(
+                    buildAnnotatedString {
+                        append("John")
+                        withStyle(SpanStyle(color = JC.Accent)) { append("TV") }
+                    },
+                    color = Color.White, fontSize = 130.sp, fontWeight = FontWeight.Black, letterSpacing = (-3).sp,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text("Dein Fernsehen. Überall zu Hause.", color = Color.White.copy(alpha = 0.85f), fontSize = 28.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Text("Live-TV  ·  Filme  ·  Serien  ·  Nachrichten", color = JC.TextDim, fontSize = 20.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(38.dp))
+            Box(Modifier.width(320.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Brush.horizontalGradient(listOf(JC.AccentDark, JC.Accent))))
+            }
         }
+        Text("Version ${BuildConfig.VERSION_NAME}", color = JC.TextFaint, fontSize = 14.sp,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 100.dp, bottom = 36.dp).alpha(a))
+    }
+}
+
+/** App-Zeichen: abgerundetes Quadrat mit Play-Symbol im Akzent-Verlauf. */
+@Composable
+fun AppMark(size: Int) {
+    Box(
+        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28f).dp))
+            .background(Brush.linearGradient(listOf(JC.Accent, Color(0xFF1667C8)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size((size * 0.62f).dp))
+    }
+}
+
+/** Runder Avatar: freigestellte Person auf Akzent-Verlauf. */
+@Composable
+fun Avatar(size: Int, border: Boolean = false) {
+    Box(
+        Modifier.size(size.dp).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(JC.Accent, Color(0xFF1667C8))))
+            .then(if (border) Modifier.border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape) else Modifier)
+    ) {
+        Image(
+            painterResource(R.drawable.john_cutout), null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize().padding(top = (size * 0.08f).dp).scale(1.35f),
+        )
     }
 }
 
@@ -136,7 +191,9 @@ fun MainScreen() {
         Box(Modifier.fillMaxSize().background(JC.Bg)) {
             // ---- Hintergrund-Ebene (wird von den Glas-Elementen gebrochen) ----
             Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                AnimatedContent(bg.image, transitionSpec = { fadeIn(tween(500)) togetherWith fadeOut(tween(500)) }, label = "bg") { img ->
+                var shownImage by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(bg.image) { delay(450); shownImage = bg.image }
+                AnimatedContent(shownImage, transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(300)) }, label = "bg") { img ->
                     Box(Modifier.fillMaxSize()) {
                         if (img != null) {
                             AsyncImage(
@@ -162,7 +219,7 @@ fun MainScreen() {
                         Tab.SERIES -> SeriesScreen()
                         Tab.SETTINGS -> SettingsScreen()
                     }
-                    if (tab == Tab.HOME || tab == Tab.SETTINGS) TopRight(Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 40.dp))
+                    if (tab == Tab.HOME) TopRight(Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 40.dp))
                 }
             }
         }
@@ -184,10 +241,7 @@ private fun Sidebar(current: Tab, onSelect: (Tab) -> Unit, firstFocus: FocusRequ
             .padding(horizontal = 14.dp, vertical = 26.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, bottom = 34.dp)) {
-            Image(
-                painterResource(R.drawable.john), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black),
-            )
+            AppMark(40)
             if (expanded) {
                 Spacer(Modifier.width(12.dp))
                 Logo(26)
@@ -202,10 +256,7 @@ private fun Sidebar(current: Tab, onSelect: (Tab) -> Unit, firstFocus: FocusRequ
             Spacer(Modifier.height(8.dp))
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 8.dp, top = 18.dp)) {
-            Image(
-                painterResource(R.drawable.john), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.Black),
-            )
+            Avatar(36)
             if (expanded) Spacer(Modifier.width(10.dp))
             if (expanded) Column {
                 Text("John", color = JC.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -271,9 +322,6 @@ private fun TopRight(modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Logo(22)
         Text(SimpleDateFormat("HH:mm", Locale.GERMANY).format(now), color = JC.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Image(
-            painterResource(R.drawable.john), null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(36.dp).clip(CircleShape).border(2.dp, JC.Accent, CircleShape),
-        )
+        Avatar(40, border = true)
     }
 }

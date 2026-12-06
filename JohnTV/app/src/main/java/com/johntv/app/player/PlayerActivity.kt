@@ -24,7 +24,16 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.extractor.ts.TsExtractor
 import com.johntv.app.data.Category
 import com.johntv.app.data.Epg
 import com.johntv.app.data.EpgEntry
@@ -124,27 +133,73 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private lateinit var progressiveFactory: ProgressiveMediaSource.Factory
+    private lateinit var hlsFactory: HlsMediaSource.Factory
+    private var firstFrame = false
+    private var watchdog: Job? = null
+
+    /**
+     * TS-Flags gegen schwarzes Bild:
+     *  - ALLOW_NON_IDR_KEYFRAMES: viele IPTV-Streams senden keine IDR-Frames → Bild startet sonst nie
+     *  - DETECT_ACCESS_UNITS: robuste Erkennung von H.264-Frames ohne AUD
+     *  - HDMV_DTS: DTS-Ton in Transport-Streams
+     */
+    private val tsFlags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or
+        DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or
+        DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS
+
     private fun buildPlayer() {
         val dataSource = OkHttpDataSource.Factory(Http.client).setUserAgent(Http.UA)
+        val extractors = DefaultExtractorsFactory()
+            .setTsExtractorFlags(tsFlags)
+            .setTsExtractorMode(TsExtractor.MODE_SINGLE_PMT)
+            .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
+            .setConstantBitrateSeekingEnabled(true)
+        progressiveFactory = ProgressiveMediaSource.Factory(dataSource, extractors)
+        hlsFactory = HlsMediaSource.Factory(dataSource)
+            .setExtractorFactory(DefaultHlsExtractorFactory(tsFlags, true))
+            .setAllowChunklessPreparation(true)
+
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(20_000, 60_000, 1_500, 3_000)
             .build()
+        // Ton: Gerätedecoder zuerst (AC3/E-AC3-Passthrough bleibt erhalten),
+        // FFmpeg als Software-Fallback für alles, was das Gerät nicht kann (MP2, AC3, DTS, …)
         val renderers = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
-            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
             .setLoadControl(loadControl)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                true,
+            )
+            .build()
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguages("de", "el", "tr", "en")
             .build()
         player.playWhenReady = true
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) { retries = 0; message = null }
+                if (state == Player.STATE_READY) { message = null }
                 if (state == Player.STATE_ENDED) {
                     if (isLive) reconnect("Stream beendet – verbinde neu …")
                     else playNextEpisode()
                 }
+                if (isLive && state == Player.STATE_BUFFERING) armWatchdog(15_000, "Stream hängt – verbinde neu …")
+            }
+
+            override fun onRenderedFirstFrame() {
+                firstFrame = true
+                retries = 0
+                watchdog?.cancel()
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                val hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }
+                val audioOk = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+                if (hasAudio && !audioOk) message = "Tonformat wird nicht unterstützt"
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
@@ -162,6 +217,54 @@ class PlayerActivity : ComponentActivity() {
                 } else message = "Wiedergabe nicht möglich (${error.errorCodeName})"
             }
         })
+    }
+
+    private fun mediaSource(url: String): MediaSource {
+        val item = MediaItem.fromUri(url)
+        return if (url.substringBefore('?').endsWith(".m3u8")) hlsFactory.createMediaSource(item)
+        else progressiveFactory.createMediaSource(item)
+    }
+
+    private fun startStream(url: String) {
+        firstFrame = false
+        player.setMediaSource(mediaSource(url))
+        player.prepare()
+        player.play()
+        if (isLive) armWatchdog(12_000, "Kein Bild – verbinde neu …")
+    }
+
+    /** Kein Bild innerhalb der Frist → neu verbinden (und dabei TS/HLS wechseln). */
+    private fun armWatchdog(ms: Long, msg: String) {
+        watchdog?.cancel()
+        val id = current?.id
+        watchdog = lifecycleScope.launch {
+            delay(ms)
+            if (!isLive || current?.id != id) return@launch
+            val videoTrack = player.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
+            val stuck = player.playbackState != Player.STATE_READY || (!firstFrame && videoTrack) ||
+                (player.currentTracks.isEmpty)
+            if (stuck) reconnect(msg)
+        }
+    }
+
+    /** Audiospur wechseln (z. B. Deutsch / Original, AC3 / Stereo). */
+    fun cycleAudioTrack() {
+        val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+        val entries = groups.flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        if (entries.size < 2) { flash("Nur eine Audiospur"); return }
+        val cur = entries.indexOfFirst { (g, i) -> g.isTrackSelected(i) }
+        val (g, i) = entries[(cur + 1) % entries.size]
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+            .build()
+        val f = g.getTrackFormat(i)
+        val codec = f.sampleMimeType?.substringAfter('/')?.uppercase() ?: ""
+        flash("Audio: ${f.language ?: f.label ?: "Spur ${(cur + 1) % entries.size + 1}"} $codec")
+    }
+
+    private fun flash(m: String) {
+        message = m
+        lifecycleScope.launch { delay(2500); if (message == m) message = null }
     }
 
     // ------------------------------------------------------------------ Live
@@ -185,9 +288,7 @@ class PlayerActivity : ComponentActivity() {
         zapJob?.cancel()
         zapJob = lifecycleScope.launch {
             if (!immediate) delay(350) // schnelles Durchzappen ohne jeden Sender zu laden
-            player.setMediaItem(MediaItem.fromUri(liveUrl(ch)))
-            player.prepare()
-            player.play()
+            startStream(liveUrl(ch))
             Prefs.lastChannelId = ch.id
         }
     }
@@ -202,9 +303,7 @@ class PlayerActivity : ComponentActivity() {
         lifecycleScope.launch {
             delay(1000L * retries.coerceAtMost(3))
             if (current?.id != ch.id) return@launch
-            player.setMediaItem(MediaItem.fromUri(liveUrl(ch)))
-            player.prepare()
-            player.play()
+            startStream(liveUrl(ch))
         }
     }
 
@@ -263,7 +362,8 @@ class PlayerActivity : ComponentActivity() {
     private fun playVod(url: String) {
         vodUrl = url
         retries = 0
-        player.setMediaItem(MediaItem.fromUri(url))
+        firstFrame = false
+        player.setMediaSource(mediaSource(url))
         val resume = resumePrefs.getLong(url.hashCode().toString(), 0L)
         if (resume > 0) player.seekTo(resume)
         player.prepare()
@@ -342,6 +442,7 @@ class PlayerActivity : ComponentActivity() {
                 if (previousIndex in channels.indices) select(previousIndex)
             }
             KeyEvent.KEYCODE_MEDIA_NEXT -> zap(+1)
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> cycleAudioTrack()
             KeyEvent.KEYCODE_BACK -> {
                 if (showInfo) showInfo = false else finish()
             }
@@ -363,6 +464,7 @@ class PlayerActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> seekBy(if (event.repeatCount > 3) -60_000 else -10_000)
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> seekBy(if (event.repeatCount > 3) 60_000 else 30_000)
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_INFO -> showVodControls()
+            KeyEvent.KEYCODE_MEDIA_AUDIO_TRACK, KeyEvent.KEYCODE_PROG_GREEN -> cycleAudioTrack()
             KeyEvent.KEYCODE_MEDIA_NEXT -> if (vodNext.isNotEmpty()) { saveResume(); playNextEpisode() }
             KeyEvent.KEYCODE_BACK -> if (showControls && player.isPlaying) showControls = false else finish()
             else -> return super.dispatchKeyEvent(event)
