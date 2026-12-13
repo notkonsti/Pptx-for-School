@@ -47,8 +47,8 @@ Two local files (not in git) are needed next to `settings.gradle.kts`:
 - `secrets.properties`: the VIP stream server (`vip.url`, `vip.headers`, optional `vip.pin`).
   Without it the app builds fine, the `sec:` (VIP) streams are just left out.
 
-The release package is `com.tvgrtvradio`, the same as the old app; uninstall the old Play Store
-version first (different signature).
+The release package is `com.greecetv.tvradio`, so it installs next to the old Play Store app
+(`com.tvgrtvradio`) instead of trying to update it.
 
 ## Install on the Google TV Streamer
 
@@ -58,7 +58,7 @@ version first (different signature).
 
 ```bash
 adb connect <streamer-ip>:5555
-adb install -r GreeceTV-4.2.0.apk
+adb install -r GreeceTV-4.2.1.apk
 ```
 
 On first use, open **Settings › Recordings › On-time recordings** and allow "Alarms & reminders"
