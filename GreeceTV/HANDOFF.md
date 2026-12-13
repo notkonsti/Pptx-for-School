@@ -16,3 +16,6 @@
    starten, Sender (v. a. **Orestiada TV**) öffnen, Stream-Adressen aus dem Log lesen und fehlende
    Sender/Streams in die App aufnehmen (eigene Playlist-Ergänzung), dann Build schicken.
    Falls die Datei weg ist: Nutzer bitten, sie erneut hochzuladen.
+3. Senderlogos aus `GreektvForMyApp.apk` übernehmen (Wunsch des Nutzers: "die Icons sind gut"):
+   prüfen, ob sie in der APK liegen oder geladen werden; passende Logos den Sendern zuordnen
+   (Vorrang vor den Playlist-Logos), in die App einbauen, testen.
