@@ -47,14 +47,14 @@ class PlaylistRepository(
 
         val cache = cacheFile(kind)
         if (flow.value !is LoadState.Ready && cache.exists()) {
-            val cached = withContext(Dispatchers.Default) { M3uParser.parse(cache.readText(), kind) }
+            val cached = withContext(Dispatchers.Default) { M3uParser.parse(withExtras(cache.readText(), kind), kind) }
             if (cached.isNotEmpty()) flow.value = LoadState.Ready(cached, fromCache = true)
         }
 
         val url = settings.current().let { if (kind == MediaKind.TV) it.tvPlaylistUrl else it.radioPlaylistUrl }
         try {
             val text = download(url)
-            val parsed = withContext(Dispatchers.Default) { M3uParser.parse(text, kind) }
+            val parsed = withContext(Dispatchers.Default) { M3uParser.parse(withExtras(text, kind), kind) }
             if (parsed.isEmpty()) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_empty))
             withContext(Dispatchers.IO) { cache.writeText(text) }
             flow.value = LoadState.Ready(parsed, fromCache = false)
@@ -76,6 +76,13 @@ class PlaylistRepository(
             if (!response.isSuccessful) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_http, response.code))
             response.body.string()
         }
+    }
+
+    /** Channels shipped with the app (assets/extra_tv.m3u) are added to the downloaded playlist. */
+    private fun withExtras(text: String, kind: MediaKind): String {
+        if (kind != MediaKind.TV) return text
+        val extra = runCatching { context.assets.open("extra_tv.m3u").bufferedReader().use { it.readText() } }.getOrDefault("")
+        return text + "\n" + extra
     }
 
     private fun cacheFile(kind: MediaKind) = File(context.filesDir, "playlist_${kind.name.lowercase()}.m3u")
