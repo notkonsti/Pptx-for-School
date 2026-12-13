@@ -142,7 +142,22 @@ object M3uParser {
         val url = line.substringBefore('|').trim()
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return null
         val options = line.substringAfter('|', "").trim()
-        if (options.startsWith("web", ignoreCase = true)) return null // WebView-only source
+        val host = url.substringAfter("://").substringBefore('/').lowercase(Locale.ROOT)
+        if (host.endsWith("youtube.com") || host == "youtu.be") {
+            return StreamSpec(url, web = WebSource(WebMode.YOUTUBE))
+        }
+        if (options.startsWith("web", ignoreCase = true)) {
+            // webdig / weballdig / webdeskdig / webdelayalldig / webview / webepg / webdeskepg
+            val token = options.substringBefore(' ').lowercase(Locale.ROOT)
+            return StreamSpec(
+                url,
+                web = WebSource(
+                    mode = if ("dig" in token) WebMode.DIG else WebMode.PAGE,
+                    desktop = "desk" in token,
+                    delayMs = if ("delay" in token) 4_000 else 0,
+                ),
+            )
+        }
 
         val headers = LinkedHashMap<String, String>()
         val keys = LinkedHashMap<String, String>()

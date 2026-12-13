@@ -154,4 +154,6 @@
     <string name="on">Ενεργό</string>
     <string name="off">Ανενεργό</string>
     <string name="choose">Επιλογή</string>
+    <string name="err_no_live">Το κανάλι δεν μεταδίδει ζωντανά αυτή τη στιγμή.</string>
+    <string name="err_web">Δεν βρέθηκε ροή στην ιστοσελίδα.</string>
 </resources>

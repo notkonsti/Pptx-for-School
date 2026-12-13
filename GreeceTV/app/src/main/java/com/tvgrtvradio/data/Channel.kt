@@ -2,6 +2,18 @@ package com.tvgrtvradio.data
 
 enum class MediaKind { TV, RADIO }
 
+/** How a web source of the playlist is opened. */
+enum class WebMode {
+    /** Load the page invisibly and catch the video address (old app: webdig, weballdig …). */
+    DIG,
+    /** Catch the video address if possible, otherwise show the page (old app: webview, webepg). */
+    PAGE,
+    /** A YouTube channel: play its current live video in the YouTube embed player. */
+    YOUTUBE,
+}
+
+data class WebSource(val mode: WebMode, val desktop: Boolean = false, val delayMs: Long = 0)
+
 /** Everything ExoPlayer needs to open a stream. */
 data class StreamSpec(
     val url: String,
@@ -10,16 +22,21 @@ data class StreamSpec(
     val clearKeys: Map<String, String> = emptyMap(),
     /** `sec:` entry: resolved at play time through the VIP server (e.g. "ch1"). */
     val vipKey: String? = null,
+    /** Web page / YouTube source; resolved in the player. */
+    val web: WebSource? = null,
 ) {
+    val isWeb: Boolean get() = web != null
     val isVip: Boolean get() = vipKey != null
     val isDash: Boolean get() = url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
 
     /** The built-in DVR can capture HLS and plain HTTP streams, not encrypted DASH. */
-    val recordable: Boolean get() = clearKeys.isEmpty() && !isDash
+    val recordable: Boolean get() = clearKeys.isEmpty() && !isDash && !isWeb
 
     val kindLabel: String
         get() = when {
             isVip -> "VIP"
+            web?.mode == WebMode.YOUTUBE -> "YouTube"
+            isWeb -> "Web"
             isDash && clearKeys.isNotEmpty() -> "DASH · encrypted"
             isDash -> "DASH"
             url.contains(".m3u8", ignoreCase = true) -> "HLS"

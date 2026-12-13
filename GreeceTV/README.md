@@ -11,6 +11,11 @@ No ads, no Firebase, no tracking.
   `MEGA HD (2)`, `MEGA (vip)`, …) are one channel, including the VIP streams of the old app
   (`sec:chN`, resolved through its stream server with a pinned certificate). If a stream is geo-blocked, offline or stalls, the player moves to the next one
   and remembers the one that worked. **Hold OK** in the player to pick a stream by hand.
+- **Web and YouTube sources.** The old app's `webdig`/`weballdig`/`webview`/`webepg` entries are
+  opened in an invisible WebView; the page's own stream address is caught and played natively
+  (no page, no ads). `webview`/`webepg` sources fall back to showing the page with ad hosts blocked
+  and the video isolated full screen. YouTube channels play their current live video (or the
+  channel's uploads) in the official embed player.
 - **Cable-style guide (EPG).** XMLTV grid (`grgu.xml`) with a "now" line, focused-programme details,
   filters (with listings, favourites, all), now/next in the player banner and on channel cards.
 - **DVR.** One-touch record (● key or red button), record from the guide, **series recording**
@@ -53,7 +58,7 @@ version first (different signature).
 
 ```bash
 adb connect <streamer-ip>:5555
-adb install -r GreeceTV-4.1.0.apk
+adb install -r GreeceTV-4.2.0.apk
 ```
 
 On first use, open **Settings › Recordings › On-time recordings** and allow "Alarms & reminders"
@@ -66,5 +71,5 @@ so scheduled recordings start while the app is closed.
 - Encrypted DASH streams (ClearKey) can be watched but not recorded; the DVR uses the channel's
   HLS/TS alternatives when it has them.
 - Removed from the old app: ads (AdMob/consent), Firebase, WebView "website" channels,
-  the third-party sports sources and the Chromecast proxy. Website-only sources (e.g. MEGA (4) on
-  aliez5, the Vindral web player) are not included because they need a browser.
+  the third-party sports sources and the Chromecast proxy.
+- `branding/` holds the logo sources (`make.py` → `icon.svg`, `banner.svg`) and the preview.

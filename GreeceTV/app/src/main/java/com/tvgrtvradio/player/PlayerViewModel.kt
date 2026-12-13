@@ -51,6 +51,8 @@ data class PlayerUiState(
     val streamIndex: Int = 0,
     val failedStreams: Set<Int> = emptySet(),
     val showStreams: Boolean = false,
+    /** Web source being opened (invisible while digging, on screen in page mode). */
+    val web: WebSession? = null,
 )
 
 @OptIn(UnstableApi::class)
@@ -125,6 +127,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     player.seekToDefaultPosition(); player.prepare(); return
                 }
+                // A page source whose caught stream is refused: show the page instead.
+                if (pageFallback()) return
                 // Geo-blocked, offline or broken source: move on to the channel's next stream.
                 if (tryNextStream()) return
                 if (retries < MAX_AUTO_RETRIES) {
@@ -158,7 +162,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 delay(1_000)
                 val behind = if (player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET) {
-                    (player.duration - player.currentPosition).coerceAtLeast(0)
+                    val edge = (player.duration - player.currentPosition).coerceAtLeast(0)
+                    // The stream's own live offset (e.g. 3 segments) is "live", not time-shift.
+                    if (liveBase < 0 && player.playbackState == Player.STATE_READY && player.playWhenReady) liveBase = edge
+                    if (liveBase < 0) 0L else (edge - liveBase).coerceAtLeast(0)
                 } else 0L
                 if (behind != _state.value.behindLiveMs) _state.update { it.copy(behindLiveMs = behind) }
             }
@@ -192,11 +199,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         retryJob?.cancel()
         watchdog?.cancel()
         resolveJob?.cancel()
-        _state.update { it.copy(streamIndex = index, error = null, buffering = true, nowPlaying = null, quality = null) }
+        sniffedFrom = null
+        _state.update { it.copy(streamIndex = index, error = null, buffering = true, nowPlaying = null, quality = null, web = null) }
         flashInfo()
         val spec = channel.streams[index]
         val key = spec.vipKey
-        if (key == null) {
+        val web = spec.web
+        if (web != null) {
+            player.stop()
+            openWeb(channel, index, spec, web)
+        } else if (key == null) {
             start(channel, spec)
         } else {
             // VIP: ask the stream server for the current URL first.
@@ -208,21 +220,94 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 else if (!tryNextStream()) _state.update { it.copy(buffering = false, error = str(R.string.err_http)) }
             }
         }
-        if (channel.streams.size > 1 && prefs.value.autoSwitchStreams) {
-            // A source that never starts (stalled CDN, silent geo-block) counts as failed too.
-            watchdog = viewModelScope.launch {
-                delay(prefs.value.stallTimeoutSec * 1000L)
-                if (player.playbackState != Player.STATE_READY && !tryNextStream()) {
-                    _state.update { it.copy(buffering = false, error = str(R.string.err_all_streams)) }
-                }
+    }
+
+    private fun start(channel: Channel, spec: com.tvgrtvradio.data.StreamSpec) {
+        _state.update { it.copy(web = null) }
+        if (spec.web == null && sniffedFrom?.url != _state.value.channel?.streams?.getOrNull(_state.value.streamIndex)?.url) sniffedFrom = null
+        liveBase = -1L
+        player.setMediaSource(streams.create(channel, spec))
+        player.prepare()
+        player.playWhenReady = true
+        armWatchdog()
+    }
+
+    /** A source that never starts (stalled CDN, silent geo-block) counts as failed too. */
+    private fun armWatchdog(timeoutMs: Long = prefs.value.stallTimeoutSec * 1000L, ready: () -> Boolean = { player.playbackState == Player.STATE_READY }) {
+        watchdog?.cancel()
+        val channel = _state.value.channel ?: return
+        if (channel.streams.size < 2 || !prefs.value.autoSwitchStreams) return
+        watchdog = viewModelScope.launch {
+            delay(timeoutMs)
+            if (!ready() && !tryNextStream()) {
+                _state.update { it.copy(buffering = false, web = null, error = str(R.string.err_all_streams)) }
             }
         }
     }
 
-    private fun start(channel: Channel, spec: com.tvgrtvradio.data.StreamSpec) {
-        player.setMediaSource(streams.create(channel, spec))
-        player.prepare()
-        player.playWhenReady = true
+    // ------------------------------------------------------------------ web sources
+
+    private var webSeq = 0
+
+    /** Distance to the live edge right after the stream started (or after "go live"). */
+    private var liveBase = -1L
+
+    private fun openWeb(channel: Channel, index: Int, spec: com.tvgrtvradio.data.StreamSpec, web: com.tvgrtvradio.data.WebSource) {
+        val id = ++webSeq
+        if (web.mode == com.tvgrtvradio.data.WebMode.YOUTUBE) {
+            resolveJob = viewModelScope.launch {
+                val embed = runCatching { YouTubeLive.embedUrl(app.httpClient, spec.url) }.getOrNull()
+                if (_state.value.channel?.id != channel.id || _state.value.streamIndex != index) return@launch
+                if (embed == null) {
+                    if (!tryNextStream()) _state.update { it.copy(buffering = false, error = str(R.string.err_no_live)) }
+                    return@launch
+                }
+                showPage(WebSession(id, embed, desktop = true, sniff = false, embed = true))
+            }
+            return
+        }
+        _state.update { it.copy(web = WebSession(id, spec.url, web.desktop, sniff = true)) }
+        // Give the page time to start its player, then fall back: page mode or next stream.
+        watchdog?.cancel()
+        watchdog = viewModelScope.launch {
+            delay(SNIFF_TIMEOUT_MS + web.delayMs)
+            val s = _state.value
+            if (s.web?.id != id || !s.web.sniff) return@launch
+            if (web.mode == com.tvgrtvradio.data.WebMode.PAGE) showPage(s.web.copy(sniff = false))
+            else if (!tryNextStream()) _state.update { it.copy(buffering = false, web = null, error = str(R.string.err_web)) }
+        }
+    }
+
+    private fun showPage(session: WebSession) {
+        watchdog?.cancel()
+        _state.update { it.copy(web = session, buffering = false) }
+        flashInfo()
+    }
+
+    /** The web layer caught the page's own stream address: play it natively, without the page. */
+    fun onWebStreamFound(id: Int, url: String, headers: Map<String, String>) {
+        val s = _state.value
+        val channel = s.channel ?: return
+        if (s.web?.id != id || !s.web.sniff) return
+        val keep = headers.filterKeys { k -> k.lowercase() in setOf("user-agent", "referer", "origin", "cookie", "authorization") }
+        if (com.tvgrtvradio.BuildConfig.DEBUG) android.util.Log.d("WebLayer", "found ${url.take(120)} headers=${keep.keys}")
+        sniffedFrom = s.web
+        start(channel, com.tvgrtvradio.data.StreamSpec(url, headers = keep))
+    }
+
+    /** The page whose stream address is playing now; used to fall back to the page itself. */
+    private var sniffedFrom: WebSession? = null
+
+    /** Native playback of a caught stream failed: let the page's own player try (page sources only). */
+    private fun pageFallback(): Boolean {
+        val from = sniffedFrom ?: return false
+        val s = _state.value
+        val spec = s.channel?.streams?.getOrNull(s.streamIndex) ?: return false
+        if (spec.web?.mode != com.tvgrtvradio.data.WebMode.PAGE) return false
+        sniffedFrom = null
+        player.stop()
+        showPage(from.copy(id = ++webSeq, sniff = false))
+        return true
     }
 
     private fun tryNextStream(): Boolean {
@@ -323,6 +408,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun goLive() {
+        liveBase = -1L
         player.seekToDefaultPosition()
         player.playWhenReady = true
         flashInfo()
@@ -389,13 +475,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onForeground() {
-        if (player.playbackState == Player.STATE_IDLE && _state.value.channel != null) player.prepare()
+        val s = _state.value
+        val channel = s.channel ?: return
+        if (channel.streams.getOrNull(s.streamIndex)?.isWeb == true && s.web == null && player.playbackState == Player.STATE_IDLE) {
+            playStream(s.streamIndex); return
+        }
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.playWhenReady = true
     }
 
     fun onBackground() {
         // Live streams: stop rather than pause so we rejoin the live edge on return.
         player.stop()
+        if (_state.value.web != null) { watchdog?.cancel(); _state.update { it.copy(web = null) } }
     }
 
     private fun updateQuality() {
@@ -436,6 +528,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private companion object {
         const val DIGIT_TIMEOUT_MS = 1_500L
         const val MAX_AUTO_RETRIES = 2
+        const val SNIFF_TIMEOUT_MS = 15_000L
 
         /** Last source that worked per channel, so zapping back starts on a good stream. */
         val workingStream = HashMap<String, Int>()

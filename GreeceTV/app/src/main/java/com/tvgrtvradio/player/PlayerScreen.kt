@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -98,6 +99,8 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                 }
             },
             update = {
+                // Page mode: hide the native video surface so it can't cover the web player.
+                it.visibility = if (s.web?.sniff == false) android.view.View.INVISIBLE else android.view.View.VISIBLE
                 it.resizeMode = when (prefs.aspectMode) {
                     1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -108,9 +111,19 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Web sources: invisible behind the black video surface while digging, on top in page mode.
+        val web = s.web
+        if (web != null) {
+            WebLayer(
+                session = web,
+                onFound = vm::onWebStreamFound,
+                modifier = Modifier.fillMaxSize().then(if (web.sniff) Modifier.alpha(0.01f) else Modifier),
+            )
+        }
+
         if (channel?.kind == MediaKind.RADIO) RadioArt(channel, s.nowPlaying)
 
-        if (s.buffering && s.error == null && channel != null) {
+        if (s.buffering && s.error == null && channel != null && s.web?.sniff != false) {
             Column(Modifier.align(Alignment.Center).padding(bottom = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (channel.kind == MediaKind.TV && !s.showInfo) {
                     ChannelLogo(channel.logo, channel.name, Modifier.size(width = 220.dp, height = 124.dp), padding = 18.dp, overlay = true)

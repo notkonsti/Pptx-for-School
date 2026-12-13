@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2F7BFF"/><stop offset="0.55" stop-color="#1446B8"/><stop offset="1" stop-color="#0A1D57"/>
+  </linearGradient>
+  <radialGradient id="glow" cx="0.25" cy="0.18" r="0.75">
+    <stop offset="0" stop-color="#9FD4FF" stop-opacity="0.55"/><stop offset="1" stop-color="#9FD4FF" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#BFE6FF"/><stop offset="1" stop-color="#6FC3FF"/>
+  </linearGradient>
+</defs>
+<rect width="1280" height="720" fill="url(#bg)"/><rect width="1280" height="720" fill="url(#glow)"/>
+<path d="M152.5 217.5 Q152.5 190.0 177.25 203.75 L352.75 316.25 Q377.5 330 352.75 343.75 L177.25 456.25 Q152.5 470.0 152.5 442.5 Z" fill="#FFFFFF"/><path d="M426.0 276.1 A72.5 72.5 0 0 1 426.0 383.9" fill="none" stroke="url(#wave)" stroke-opacity="1.0" stroke-width="27.5" stroke-linecap="round"/><path d="M464.5 233.4 A130.0 130.0 0 0 1 464.5 426.6" fill="none" stroke="url(#wave)" stroke-opacity="0.85" stroke-width="27.5" stroke-linecap="round"/>
+<text x="560" y="340" font-family="Inter Display" font-weight="800" font-size="150" fill="#FFFFFF" letter-spacing="-3">Greece</text>
+<text x="560" y="470" font-family="Inter Display" font-weight="700" font-size="104" fill="#BFE6FF" letter-spacing="-1">TV &amp; Radio</text>
+<path d="M-20 672.0 H1348 M-14.0 672.0 V612.0 H40.0 V660.0 H4.0 V636.0 H22.0 M58.0 672.0 V612.0 H112.0 V660.0 H76.0 V636.0 H94.0 M130.0 672.0 V612.0 H184.0 V660.0 H148.0 V636.0 H166.0 M202.0 672.0 V612.0 H256.0 V660.0 H220.0 V636.0 H238.0 M274.0 672.0 V612.0 H328.0 V660.0 H292.0 V636.0 H310.0 M346.0 672.0 V612.0 H400.0 V660.0 H364.0 V636.0 H382.0 M418.0 672.0 V612.0 H472.0 V660.0 H436.0 V636.0 H454.0 M490.0 672.0 V612.0 H544.0 V660.0 H508.0 V636.0 H526.0 M562.0 672.0 V612.0 H616.0 V660.0 H580.0 V636.0 H598.0 M634.0 672.0 V612.0 H688.0 V660.0 H652.0 V636.0 H670.0 M706.0 672.0 V612.0 H760.0 V660.0 H724.0 V636.0 H742.0 M778.0 672.0 V612.0 H832.0 V660.0 H796.0 V636.0 H814.0 M850.0 672.0 V612.0 H904.0 V660.0 H868.0 V636.0 H886.0 M922.0 672.0 V612.0 H976.0 V660.0 H940.0 V636.0 H958.0 M994.0 672.0 V612.0 H1048.0 V660.0 H1012.0 V636.0 H1030.0 M1066.0 672.0 V612.0 H1120.0 V660.0 H1084.0 V636.0 H1102.0 M1138.0 672.0 V612.0 H1192.0 V660.0 H1156.0 V636.0 H1174.0 M1210.0 672.0 V612.0 H1264.0 V660.0 H1228.0 V636.0 H1246.0 M1282.0 672.0 V612.0 H1336.0 V660.0 H1300.0 V636.0 H1318.0" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"/>
+</svg>

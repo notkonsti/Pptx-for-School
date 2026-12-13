@@ -27,8 +27,8 @@ android {
         // Google TV Streamer ships Android 14; 26 keeps older Google TV / Android TV boxes working.
         minSdk = 26
         targetSdk = 36
-        versionCode = 410
-        versionName = "4.1.0"
+        versionCode = 420
+        versionName = "4.2.0"
 
         buildConfigField("String", "VIP_URL", secret("vip.url"))
         buildConfigField("String", "VIP_HEADERS", secret("vip.headers"))

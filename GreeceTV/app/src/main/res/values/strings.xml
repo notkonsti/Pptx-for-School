@@ -156,4 +156,6 @@
     <string name="choose">Auswählen</string>
     <string name="language_de" translatable="false">Deutsch</string>
     <string name="language_el" translatable="false">Ελληνικά</string>
+    <string name="err_no_live">Dieser Kanal sendet gerade nicht live.</string>
+    <string name="err_web">Auf der Webseite wurde kein Stream gefunden.</string>
 </resources>
