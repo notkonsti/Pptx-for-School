@@ -72,10 +72,14 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
     val continueTitle = stringResource(R.string.row_continue)
     val favoritesTitle = stringResource(R.string.row_favorites)
     val rows: List<ChannelGroup> = remember(channels, settings.recents, settings.favorites, continueTitle) {
+        val groups = channels.grouped()
+        // ΠΑΝΕΛΛΑΔΙΚΑ (the national channels) always comes first, before history and favourites.
+        val (national, others) = groups.partition { it.title.trim().equals(FIRST_GROUP, ignoreCase = true) }
         buildList {
+            addAll(national)
             settings.recents.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { add(ChannelGroup(continueTitle, it)) }
             channels.filter { it.id in settings.favorites }.takeIf { it.isNotEmpty() }?.let { add(ChannelGroup(favoritesTitle, it)) }
-            addAll(channels.grouped())
+            addAll(others)
         }
     }
     val recordingIds = remember(dvr) { dvr.recordings.filter { it.status == RecStatus.RECORDING }.map { it.channelId }.toSet() }
@@ -145,3 +149,5 @@ private fun Hero(focused: androidx.compose.runtime.State<Channel?>, fallback: Ch
 @Composable
 fun Centered(content: @Composable () -> Unit) =
     Box(Modifier.fillMaxSize().background(Palette.Background.copy(alpha = 0f)), contentAlignment = Alignment.Center) { content() }
+
+private const val FIRST_GROUP = "ΠΑΝΕΛΛΑΔΙΚΑ"
