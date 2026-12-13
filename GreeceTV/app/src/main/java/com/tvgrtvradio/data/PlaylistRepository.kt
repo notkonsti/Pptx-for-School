@@ -30,7 +30,7 @@ class PlaylistRepository(
     private val settings: SettingsStore,
 ) {
     private val aliveGr = AliveGrSource(context, client)
-    @Volatile private var aliveGrStreams: Map<String, List<StreamSpec>> = emptyMap()
+    @Volatile private var aliveGrStreams: List<AliveGrSource.Entry> = emptyList()
     private val states = MediaKind.entries.associateWith { MutableStateFlow<LoadState>(LoadState.Loading) }
     private val locks = MediaKind.entries.associateWith { Mutex() }
 

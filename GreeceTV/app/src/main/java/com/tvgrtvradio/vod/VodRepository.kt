@@ -81,6 +81,17 @@ class VodRepository(client: OkHttpClient) {
         ),
     )
 
+    /**
+     * Free Greek series on YouTube channels that upload complete series (playlists = series).
+     * Played with YouTube's own embed player; what YouTube shows there is up to YouTube.
+     */
+    val series = VodProvider(
+        "yt-series", "Σειρές (YouTube)", 0xFFFF0033, site = null,
+        youtube = listOf("@GreekSeriesHD-i5c", "@GreekTV", "@greektv2", "@MegaTvClassicsYT"),
+    )
+
+    val all: List<VodProvider> get() = listOf(series) + providers
+
     /** One row of shows (a "section") for a provider. */
     data class Section(val title: String, val shows: List<VodShow>)
 
@@ -106,13 +117,22 @@ class VodRepository(client: OkHttpClient) {
                     runCatching {
                         val (uploads, lists) = yt.playlists(ch)
                         buildList {
-                            uploads?.let { add(VodShow(provider.id, ShowKind.YOUTUBE_PLAYLIST, it, NEWEST_VIDEOS, null, YT_SECTION)) }
+                            if (provider.site != null || provider.youtube.size == 1) {
+                                uploads?.let { add(VodShow(provider.id, ShowKind.YOUTUBE_PLAYLIST, it, NEWEST_VIDEOS, null, YT_SECTION)) }
+                            }
                             lists.forEach { add(VodShow(provider.id, ShowKind.YOUTUBE_PLAYLIST, it.id, it.title, it.thumb, YT_SECTION, it.badge)) }
                         }
                     }.getOrNull().orEmpty()
                 }
             }.awaitAll().flatten()
-            val sections = listOf(Section(WEB_SECTION, webShows.await()), Section(YT_SECTION, ytShows)).filter { it.shows.isNotEmpty() }
+            val yt = if (provider.id == series.id) {
+                // Complete series from several channels: tidy names, one entry per series, A–Z.
+                ytShows.map { it.copy(title = seriesTitle(it.title), section = SERIES_SECTION) }
+                    .distinctBy { it.title.uppercase() }
+                    .sortedBy { it.title.uppercase() }
+            } else ytShows
+            val sections = listOf(Section(WEB_SECTION, webShows.await()), Section(if (provider.id == series.id) SERIES_SECTION else YT_SECTION, yt))
+                .filter { it.shows.isNotEmpty() }
             Catalog(latest.await().take(40), sections)
         }.also { if (it.sections.isNotEmpty() || it.latest.isNotEmpty()) catalogs[provider.id] = System.currentTimeMillis() to it }
     }
@@ -123,7 +143,7 @@ class VodRepository(client: OkHttpClient) {
         val list = when (show.kind) {
             ShowKind.YOUTUBE_PLAYLIST -> yt.videos(show.ref).map { VodEpisode(it.title, it.thumb, youtubeId = it.id, info = it.badge) }
             ShowKind.WEB -> {
-                val site = providers.first { it.id == show.providerId }.site ?: return@withContext emptyList()
+                val site = all.first { it.id == show.providerId }.site ?: return@withContext emptyList()
                 runCatching { web.episodes(site, show.ref) }.getOrNull().orEmpty()
             }
         }
@@ -140,6 +160,13 @@ class VodRepository(client: OkHttpClient) {
         /** Section keys, translated in the UI. */
         const val WEB_SECTION = "web"
         const val YT_SECTION = "youtube"
+        const val SERIES_SECTION = "series"
         const val NEWEST_VIDEOS = "\u0000newest"
+
+        /** "ΓΟΡΓΟΝΕΣ HD (ΟΛΑ ΤΑ ΕΠΕΙΣΟΔΙΑ)" → "ΓΟΡΓΟΝΕΣ". */
+        fun seriesTitle(t: String): String =
+            t.replace(Regex("""\((ΟΛΑ ΤΑ ΕΠΕΙΣΟΔΙΑ|Όλα Τα Επεισόδια|όλα τα επεισόδια)\)""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\b(HD|FULL HD)\b"""), "")
+                .replace(Regex("\\s+"), " ").trim().trimEnd('-', '|', ':').trim()
     }
 }

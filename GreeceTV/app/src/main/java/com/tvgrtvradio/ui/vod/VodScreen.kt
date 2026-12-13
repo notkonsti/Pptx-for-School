@@ -69,7 +69,7 @@ fun VodScreen(onPlay: (List<VodEpisode>, Int) -> Unit) {
     val repo = LocalContext.current.app.vod
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var show by remember { mutableStateOf<VodShow?>(null) }
-    val provider = repo.providers[selected.coerceIn(0, repo.providers.lastIndex)]
+    val provider = repo.all[selected.coerceIn(0, repo.all.lastIndex)]
 
     Row(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -77,7 +77,7 @@ fun VodScreen(onPlay: (List<VodEpisode>, Int) -> Unit) {
             contentPadding = PaddingValues(start = 40.dp, end = 12.dp, top = 12.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            itemsIndexed(repo.providers, key = { _, p -> p.id }) { i, p ->
+            itemsIndexed(repo.all, key = { _, p -> p.id }) { i, p ->
                 ProviderItem(p, active = i == selected, onFocus = { if (selected != i) { selected = i; show = null } })
             }
         }
@@ -141,7 +141,11 @@ private fun ProviderCatalog(repo: VodRepository, provider: VodProvider, onShow: 
                     }
                 }
                 c.sections.forEach { section ->
-                    val header = if (section.title == VodRepository.WEB_SECTION) R.string.vod_section_web else R.string.vod_section_youtube
+                    val header = when (section.title) {
+                        VodRepository.WEB_SECTION -> R.string.vod_section_web
+                        VodRepository.SERIES_SECTION -> R.string.vod_section_series
+                        else -> R.string.vod_section_youtube
+                    }
                     item(key = "h-${section.title}") { Header(stringResource(header, provider.name)) }
                     section.shows.chunked(4).forEachIndexed { r, row ->
                         item(key = "${section.title}-$r") {

@@ -174,4 +174,5 @@
     <string name="vod_not_found">Δεν βρέθηκε βίντεο στη σελίδα του σταθμού.</string>
     <string name="vod_play_failed">Το βίντεο δεν μπορεί να αναπαραχθεί αυτή τη στιγμή.</string>
     <string name="vod_yt_blocked">Το κανάλι δεν επιτρέπει αυτό το βίντεο σε άλλους player.</string>
+    <string name="vod_section_series">Ολοκληρωμένες σειρές στο YouTube (Α–Ω)</string>
 </resources>

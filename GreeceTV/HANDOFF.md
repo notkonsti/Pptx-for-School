@@ -96,3 +96,10 @@ New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, V
 - ERTflix: not scraped (its OpenTV API refused the anonymous token from the build server's US IP, and it uses Shaka/DRM). ERT comes from its official YouTube channel @ert (linked from ert.gr).
 - Player: own activity, no browser. ExoPlayer for web streams (◀ ▶ seek 10/30 s, resume position); YouTube via the official IFrame API (OK pause, ◀ ▶ seek, position overlay); ⏭/CH+ next episode, auto-next at the end.
 - Not device-tested (no emulator credits). Scraper rules verified with scratch scripts against the live sites.
+
+## 4.9.0 – YouTube series + AliveGR channels as own channels
+
+- New first provider "Σειρές (YouTube)": complete-series playlists from @GreekSeriesHD-i5c, @GreekTV, @greektv2, @MegaTvClassicsYT (titles tidied, deduplicated, A–Z). Playback only through YouTube's embed player.
+- YouTubeCatalog pages through `youtubei/v1/browse` continuations (first `continuationCommand` token): up to 4 extra pages of playlists, 12 of videos (verified: 153 playlists, 1300 videos).
+- AliveGR: channels the playlist lacks are added as own channels at the end of their group (Panhellenic→ΠΑΝΕΛΛΑΔΙΚΑ, Regional→ΠΕΡΙΦΕΡΕΙΑΚΑ, Web TV→ΔΙΑΔΙΚΤΥΑΚΑ, Cinema→ΤΑΙΝΙΕΣ, Kids→ΠΑΙΔΙΚΑ, Music→ΜΟΥΣΙΚΗ, Sports→ΑΘΛΗΤΙΚΑ, International→ΔΙΕΘΝΗ ΔΙΚΤΥΑ, Pancypriot→ΠΑΓΚΥΠΡΙΑ); ids `TV:alivegr:<key>`. 138 channels (simulation).
+- Filtered hosts: bare IPs, dynamic DNS, bozztv.com, smart-tv-data.com, aftermind.xyz, anacon.org (ad pages behind Cloudflare Turnstile, not streams – why AliveGR's Orestiada entry can't be used). NEXUS, ASTIR, CINERAMA, GOLDEN CHANNEL, NETMAX are kept at the user's request (vaughnsoft.net FLV streams).
