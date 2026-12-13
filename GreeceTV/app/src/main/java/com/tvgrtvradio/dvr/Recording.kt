@@ -21,9 +21,11 @@ data class Recording(
     val filePath: String? = null,
     val sizeBytes: Long = 0,
     val error: String? = null,
+    val prePaddingMs: Long = PRE_PADDING_MS,
+    val postPaddingMs: Long = POST_PADDING_MS,
 ) {
-    val recordFrom get() = startMs - PRE_PADDING_MS
-    val recordUntil get() = endMs + POST_PADDING_MS
+    val recordFrom get() = startMs - prePaddingMs
+    val recordUntil get() = endMs + postPaddingMs
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("channelId", channelId).put("channelName", channelName)
@@ -31,6 +33,7 @@ data class Recording(
         .put("startMs", startMs).put("endMs", endMs).put("status", status.name)
         .put("programmeId", programmeId).put("seriesRuleId", seriesRuleId)
         .put("filePath", filePath).put("sizeBytes", sizeBytes).put("error", error)
+        .put("prePaddingMs", prePaddingMs).put("postPaddingMs", postPaddingMs)
 
     companion object {
         const val PRE_PADDING_MS = 60_000L
@@ -51,6 +54,8 @@ data class Recording(
             filePath = o.optStringOrNull("filePath"),
             sizeBytes = o.optLong("sizeBytes"),
             error = o.optStringOrNull("error"),
+            prePaddingMs = o.optLong("prePaddingMs", PRE_PADDING_MS),
+            postPaddingMs = o.optLong("postPaddingMs", POST_PADDING_MS),
         )
     }
 }

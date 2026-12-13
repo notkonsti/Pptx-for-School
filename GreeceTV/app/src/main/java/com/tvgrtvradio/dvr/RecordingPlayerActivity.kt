@@ -20,6 +20,10 @@ class RecordingPlayerActivity : ComponentActivity() {
     private var player: ExoPlayer? = null
     private lateinit var view: PlayerView
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(com.tvgrtvradio.data.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

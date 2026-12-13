@@ -39,6 +39,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +69,7 @@ import kotlinx.coroutines.delay
 fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
     val s by vm.state.collectAsState()
     val favorites by vm.favorites.collectAsState()
+    val prefs by vm.prefs.collectAsState()
     val epg by vm.epg.collectAsState()
     val dvr by vm.dvr.collectAsState()
     val channel = s.channel
@@ -95,6 +97,13 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                     player = vm.player
                 }
             },
+            update = {
+                it.resizeMode = when (prefs.aspectMode) {
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
             onRelease = { it.player = null },
             modifier = Modifier.fillMaxSize(),
         )
@@ -102,12 +111,12 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
         if (channel?.kind == MediaKind.RADIO) RadioArt(channel, s.nowPlaying)
 
         if (s.buffering && s.error == null && channel != null) {
-            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (channel.kind == MediaKind.TV) {
+            Column(Modifier.align(Alignment.Center).padding(bottom = 120.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (channel.kind == MediaKind.TV && !s.showInfo) {
                     ChannelLogo(channel.logo, channel.name, Modifier.size(width = 220.dp, height = 124.dp), padding = 18.dp, overlay = true)
                     Spacer(Modifier.height(16.dp))
                 }
-                Text("Tuning…", color = Palette.TextDim)
+                Text(stringResource(R.string.tuning), color = Palette.TextDim)
             }
         }
 
@@ -121,8 +130,7 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                 Text(err, color = Palette.TextDim)
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    if ((channel?.streams?.size ?: 0) > 1) "OK: try again   Hold OK: pick a stream   ▲▼: other channel"
-                    else "OK: try again   ▲▼: other channel",
+                    stringResource(if ((channel?.streams?.size ?: 0) > 1) R.string.error_hint_streams else R.string.error_hint),
                     style = MaterialTheme.typography.labelMedium, color = Palette.TextFaint,
                 )
             }
@@ -190,15 +198,15 @@ private fun InfoBanner(channel: Channel, s: PlayerUiState, favorite: Boolean, re
                     Text(channel.name, style = MaterialTheme.typography.headlineSmall)
                     if (favorite) Icon(painterResource(R.drawable.ic_star), null, tint = Palette.Gold, modifier = Modifier.size(20.dp))
                     if (recording) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RecDot(); Text("REC", style = MaterialTheme.typography.labelLarge, color = Palette.Record)
+                        RecDot(); Text(stringResource(R.string.chip_rec), style = MaterialTheme.typography.labelLarge, color = Palette.Record)
                     }
                     when {
-                        s.paused -> Chip("❚❚ PAUSED", color = Palette.SurfaceHigh)
+                        s.paused -> Chip(stringResource(R.string.chip_paused), color = Palette.SurfaceHigh)
                         s.behindLiveMs > 30_000 -> Chip("−${s.behindLiveMs / 60_000}:${((s.behindLiveMs / 1000) % 60).toString().padStart(2, '0')}", color = Palette.SurfaceHigh)
-                        else -> Chip("LIVE", color = Palette.Live)
+                        else -> Chip(stringResource(R.string.chip_live), color = Palette.Live)
                     }
                     s.quality?.let { Chip(it) }
-                    if (channel.streams.size > 1) Chip("Stream ${s.streamIndex + 1}/${channel.streams.size}")
+                    if (channel.streams.size > 1) Chip(stringResource(R.string.stream_of, s.streamIndex + 1, channel.streams.size))
                 }
                 if (channel.kind == MediaKind.TV) {
                     val now = epg.at(channel.tvgId, clock)
@@ -222,7 +230,7 @@ private fun StreamPicker(channel: Channel, current: Int, failed: Set<Int>, onCho
             .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Black.copy(alpha = 0.95f))))
             .padding(top = 32.dp, start = 20.dp, end = 20.dp),
     ) {
-        Text("Streams", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 12.dp))
+        Text(stringResource(R.string.streams), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 12.dp))
         Text(channel.name, style = MaterialTheme.typography.bodyMedium, color = Palette.TextDim, modifier = Modifier.padding(start = 12.dp, bottom = 16.dp))
         channel.streams.forEachIndexed { i, spec ->
             Surface(
@@ -241,19 +249,19 @@ private fun StreamPicker(channel: Channel, current: Int, failed: Set<Int>, onCho
                 }
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Stream ${i + 1}", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(R.string.stream_n, i + 1), style = MaterialTheme.typography.titleSmall)
                         Text("${spec.kindLabel} · ${spec.host}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     when {
-                        i == current -> Chip("PLAYING", color = Palette.Live)
-                        i in failed -> Chip("UNAVAILABLE", color = Palette.SurfaceHigh, textColor = Palette.Record)
+                        i == current -> Chip(stringResource(R.string.chip_playing), color = Palette.Live)
+                        i in failed -> Chip(stringResource(R.string.chip_unavailable), color = Palette.SurfaceHigh, textColor = Palette.Record)
                     }
                 }
             }
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            "Streams that fail (geo-block, offline) are skipped automatically.",
+            stringResource(R.string.streams_footer),
             style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint, modifier = Modifier.padding(start = 12.dp),
         )
     }
@@ -298,7 +306,7 @@ private fun ChannelList(
             .background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.95f), Color.Black.copy(alpha = 0.75f))))
             .padding(top = 32.dp),
     ) {
-        Text("Channels", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 32.dp, bottom = 12.dp))
+        Text(stringResource(R.string.channels), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 32.dp, bottom = 12.dp))
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
             itemsIndexed(channels, key = { _, c -> c.id }) { i, ch ->
                 val now = epg.at(ch.tvgId, clock)

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -20,7 +21,26 @@ data class Settings(
     val resumeLastChannel: Boolean = false,
     val tvPlaylistUrl: String = PlaylistRepository.DEFAULT_TV_URL,
     val radioPlaylistUrl: String = PlaylistRepository.DEFAULT_RADIO_URL,
-)
+    val guideUrl: String = DEFAULT_GUIDE_URL,
+    /** Fall back to the channel's next stream when one fails. */
+    val autoSwitchStreams: Boolean = true,
+    val stallTimeoutSec: Int = 20,
+    val infoTimeoutSec: Int = 5,
+    /** Cable boxes differ: by default ▲ goes to the next (higher) channel. */
+    val invertZap: Boolean = false,
+    /** 0 = fit, 1 = zoom (crop), 2 = stretch. */
+    val aspectMode: Int = 0,
+    val prePaddingMin: Int = 1,
+    val postPaddingMin: Int = 3,
+) {
+    companion object {
+        const val DEFAULT_GUIDE_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/main/grgu.xml"
+        val STALL_OPTIONS = listOf(10, 20, 30, 45)
+        val INFO_OPTIONS = listOf(3, 5, 8, 12)
+        val PRE_OPTIONS = listOf(0, 1, 2, 5, 10)
+        val POST_OPTIONS = listOf(0, 3, 5, 10, 15, 30)
+    }
+}
 
 class SettingsStore(private val context: Context) {
 
@@ -31,7 +51,30 @@ class SettingsStore(private val context: Context) {
         val resume = booleanPreferencesKey("resume_last")
         val tvUrl = stringPreferencesKey("tv_url")
         val radioUrl = stringPreferencesKey("radio_url")
+        val guideUrl = stringPreferencesKey("guide_url")
+        val autoSwitch = booleanPreferencesKey("auto_switch")
+        val stall = intPreferencesKey("stall_timeout")
+        val info = intPreferencesKey("info_timeout")
+        val invertZap = booleanPreferencesKey("invert_zap")
+        val aspect = intPreferencesKey("aspect")
+        val prePad = intPreferencesKey("pre_padding")
+        val postPad = intPreferencesKey("post_padding")
     }
+
+    suspend fun update(transform: (Settings) -> Settings) = context.dataStore.edit { p ->
+        val next = transform(p.toSettings())
+        p[Keys.resume] = next.resumeLastChannel
+        p[Keys.autoSwitch] = next.autoSwitchStreams
+        p[Keys.stall] = next.stallTimeoutSec
+        p[Keys.info] = next.infoTimeoutSec
+        p[Keys.invertZap] = next.invertZap
+        p[Keys.aspect] = next.aspectMode
+        p[Keys.prePad] = next.prePaddingMin
+        p[Keys.postPad] = next.postPaddingMin
+        if (next.guideUrl == Settings.DEFAULT_GUIDE_URL) p.remove(Keys.guideUrl) else p[Keys.guideUrl] = next.guideUrl
+    }
+
+    suspend fun clearFavorites() = context.dataStore.edit { it.remove(Keys.favorites) }
 
     val settings: Flow<Settings> = context.dataStore.data.map { it.toSettings() }
 
@@ -64,6 +107,14 @@ class SettingsStore(private val context: Context) {
         resumeLastChannel = this[Keys.resume] ?: false,
         tvPlaylistUrl = this[Keys.tvUrl] ?: PlaylistRepository.DEFAULT_TV_URL,
         radioPlaylistUrl = this[Keys.radioUrl] ?: PlaylistRepository.DEFAULT_RADIO_URL,
+        guideUrl = this[Keys.guideUrl] ?: Settings.DEFAULT_GUIDE_URL,
+        autoSwitchStreams = this[Keys.autoSwitch] ?: true,
+        stallTimeoutSec = this[Keys.stall] ?: 20,
+        infoTimeoutSec = this[Keys.info] ?: 5,
+        invertZap = this[Keys.invertZap] ?: false,
+        aspectMode = this[Keys.aspect] ?: 0,
+        prePaddingMin = this[Keys.prePad] ?: 1,
+        postPaddingMin = this[Keys.postPad] ?: 3,
     )
 
     private companion object {

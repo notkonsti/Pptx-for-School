@@ -17,7 +17,9 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import com.tvgrtvradio.app
 import com.tvgrtvradio.data.Channel
+import com.tvgrtvradio.R
 import com.tvgrtvradio.data.MediaKind
+import com.tvgrtvradio.data.Settings
 import com.tvgrtvradio.data.canRecord
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -80,8 +82,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     val epg = app.epg.data
     val dvr = app.dvr.store.state
 
+    val prefs: StateFlow<Settings> = app.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
     val favorites: StateFlow<Set<String>> = app.settings.settings.map { it.favorites }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private fun str(id: Int, vararg args: Any): String = app.getString(id, *args)
 
     private var infoJob: Job? = null
     private var digitJob: Job? = null
@@ -177,18 +183,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         player.prepare()
         player.playWhenReady = true
         flashInfo()
-        if (channel.streams.size > 1) {
+        if (channel.streams.size > 1 && prefs.value.autoSwitchStreams) {
             // A source that never starts (stalled CDN, silent geo-block) counts as failed too.
             watchdog = viewModelScope.launch {
-                delay(STALL_TIMEOUT_MS)
+                delay(prefs.value.stallTimeoutSec * 1000L)
                 if (player.playbackState != Player.STATE_READY && !tryNextStream()) {
-                    _state.update { it.copy(buffering = false, error = "None of this channel's streams are responding.") }
+                    _state.update { it.copy(buffering = false, error = str(R.string.err_all_streams)) }
                 }
             }
         }
     }
 
     private fun tryNextStream(): Boolean {
+        if (!prefs.value.autoSwitchStreams) return false
         val s = _state.value
         val channel = s.channel ?: return false
         val failed = s.failedStreams + s.streamIndex
@@ -197,7 +204,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             .firstOrNull { it !in failed } ?: return false
         _state.update { it.copy(failedStreams = failed) }
         if (workingStream[channel.id] == s.streamIndex) workingStream.remove(channel.id)
-        toast("Stream ${s.streamIndex + 1} unavailable – switching to stream ${next + 1}")
+        toast(str(R.string.toast_stream_switch, s.streamIndex + 1, next + 1))
         playStream(next)
         return true
     }
@@ -215,7 +222,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun setStreamsVisible(visible: Boolean) {
         val channel = _state.value.channel ?: return
         if (visible && channel.streams.size < 2) {
-            toast("${channel.name} has only one stream"); return
+            toast(str(R.string.toast_single_stream, channel.name)); return
         }
         _state.update { it.copy(showStreams = visible, showList = false) }
     }
@@ -247,7 +254,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val id = _state.value.channel?.id ?: return
         val adding = id !in favorites.value
         viewModelScope.launch { app.settings.toggleFavorite(id) }
-        toast(if (adding) "Added to favourites" else "Removed from favourites")
+        toast(str(if (adding) R.string.toast_fav_added else R.string.toast_fav_removed))
         flashInfo()
     }
 
@@ -255,14 +262,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun record() {
         val ch = _state.value.channel ?: return
         if (ch.kind != MediaKind.TV) return
-        if (!ch.canRecord) { toast("This channel can't be recorded (encrypted stream)"); return }
+        if (!ch.canRecord) { toast(str(R.string.toast_not_recordable)); return }
         val active = app.dvr.activeOn(ch.id)
         viewModelScope.launch {
             if (active != null) {
-                app.dvr.cancel(active.id); toast("Recording stopped")
+                app.dvr.cancel(active.id); toast(str(R.string.toast_recording_stopped))
             } else {
                 val rec = app.dvr.recordNow(ch, epg.value.at(ch.tvgId, System.currentTimeMillis()))
-                toast(rec?.let { "Recording \"${it.title}\" until ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it.endMs)}" } ?: "Can't record this channel")
+                toast(
+                    rec?.let { str(R.string.toast_recording_until, it.title, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it.endMs)) }
+                        ?: str(R.string.toast_cannot_record),
+                )
             }
         }
         flashInfo()
@@ -299,7 +309,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         infoJob?.cancel()
         _state.update { it.copy(showInfo = true) }
         infoJob = viewModelScope.launch {
-            delay(INFO_TIMEOUT_MS)
+            delay(prefs.value.infoTimeoutSec * 1000L)
             // Radio keeps its now-playing card on screen.
             if (_state.value.channel?.kind == MediaKind.TV) _state.update { it.copy(showInfo = false) }
         }
@@ -308,9 +318,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     /** Handles remote keys while the channel list is closed. Returns true when consumed. */
     fun handleGlobalKey(keyCode: Int): Boolean {
         val s = _state.value
+        val up = if (prefs.value.invertZap) -1 else 1
         when (keyCode) {
-            KeyEvent.KEYCODE_CHANNEL_UP -> { zap(+1); return true }
-            KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(-1); return true }
+            KeyEvent.KEYCODE_CHANNEL_UP -> { zap(up); return true }
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(-up); return true }
             KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> { setListVisible(!s.showList); return true }
             KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> { toggleFavorite(); return true }
             KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_PROG_RED -> { record(); return true }
@@ -324,8 +335,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (s.showList || s.showStreams) return false
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> zap(+1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> zap(-1)
+            KeyEvent.KEYCODE_DPAD_UP -> zap(up)
+            KeyEvent.KEYCODE_DPAD_DOWN -> zap(-up)
             KeyEvent.KEYCODE_DPAD_LEFT -> if (s.paused) seekBy(-10_000) else flashInfo()
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (s.paused) seekBy(10_000) else flashInfo()
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> typeDigit(keyCode - KeyEvent.KEYCODE_0)
@@ -378,12 +389,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun describe(e: PlaybackException): String = when (e.errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Could not reach the station. Check your connection."
-        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The station is offline or geo-blocked right now."
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> str(R.string.err_network)
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> str(R.string.err_http)
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "This stream format is not supported."
-        in 6000..6999 -> "This stream is protected and cannot be played."
-        else -> "Playback failed (${e.errorCodeName})."
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> str(R.string.err_format)
+        in 6000..6999 -> str(R.string.err_drm)
+        else -> str(R.string.err_generic, e.errorCodeName)
     }
 
     override fun onCleared() {
@@ -392,10 +403,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private companion object {
-        const val INFO_TIMEOUT_MS = 4_000L
         const val DIGIT_TIMEOUT_MS = 1_500L
         const val MAX_AUTO_RETRIES = 2
-        const val STALL_TIMEOUT_MS = 20_000L
 
         /** Last source that worked per channel, so zapping back starts on a good stream. */
         val workingStream = HashMap<String, Int>()

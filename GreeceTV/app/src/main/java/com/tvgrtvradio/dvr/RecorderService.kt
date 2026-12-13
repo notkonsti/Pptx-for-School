@@ -40,7 +40,7 @@ class RecorderService : Service() {
         super.onCreate()
         isRunning = true
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Recordings", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.dvr_channel_name), NotificationManager.IMPORTANCE_LOW))
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GreeceTV:dvr").apply { setReferenceCounted(false) }
     }
@@ -68,12 +68,12 @@ class RecorderService : Service() {
             var file: File? = null
             try {
                 app.playlists.ensureLoaded(com.tvgrtvradio.data.MediaKind.TV)
-                val channel = app.playlists.find(rec.channelId) ?: error("Channel is no longer in the playlist")
+                val channel = app.playlists.find(rec.channelId) ?: error(getString(R.string.dvr_channel_gone))
                 dvr.store.updateRecording(id) { it.copy(status = RecStatus.RECORDING, error = null) }
                 refreshNotification()
                 var lastSave = 0L
                 val recorder = StreamRecorder(app.httpClient)
-                val sources = channel.streams.filter { it.recordable }.ifEmpty { error("This channel has no recordable stream") }
+                val sources = channel.streams.filter { it.recordable }.ifEmpty { error(getString(R.string.dvr_no_recordable)) }
                 var best: StreamRecorder.Result? = null
                 var lastError: Exception? = null
                 // Geo-blocked or dead source: fall through to the next one.
@@ -99,7 +99,7 @@ class RecorderService : Service() {
                 dvr.store.updateRecording(id) {
                     it.copy(status = if (result.bytes > 0) RecStatus.COMPLETED else RecStatus.FAILED,
                         filePath = result.file.path, sizeBytes = result.bytes,
-                        error = if (result.bytes > 0) null else "The station sent no data")
+                        error = if (result.bytes > 0) null else getString(R.string.dvr_no_data))
                 }
             } catch (e: CancellationException) {
                 val f = file ?: dvr.recordingsDir.listFiles { f -> f.name.startsWith(base) }?.firstOrNull()
@@ -122,7 +122,7 @@ class RecorderService : Service() {
     }
 
     private fun finalResult(result: StreamRecorder.Result?, error: Exception?): StreamRecorder.Result =
-        result ?: throw (error ?: IllegalStateException("No stream could be recorded"))
+        result ?: throw (error ?: IllegalStateException(getString(R.string.dvr_none_recorded)))
 
     private fun stopIfIdle() {
         if (jobs.isEmpty()) {
@@ -143,13 +143,13 @@ class RecorderService : Service() {
     private fun notification(): Notification {
         val active = app.dvr.store.state.value.recordings.filter { it.status == RecStatus.RECORDING }
         val text = when (active.size) {
-            0 -> "Preparing recording…"
+            0 -> getString(R.string.dvr_preparing)
             1 -> "${active[0].title} · ${active[0].channelName}"
-            else -> "${active.size} programmes"
+            else -> getString(R.string.dvr_n_programmes, active.size)
         }
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_record)
-            .setContentTitle("Recording")
+            .setContentTitle(getString(R.string.dvr_notif_title))
             .setContentText(text)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

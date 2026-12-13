@@ -23,10 +23,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.tvgrtvradio.R
 import com.tvgrtvradio.data.Channel
 import com.tvgrtvradio.data.ChannelGroup
 import com.tvgrtvradio.data.LoadState
@@ -44,13 +46,13 @@ import com.tvgrtvradio.ui.theme.Palette
 fun BrowseScreen(kind: MediaKind, vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Channel, Programme) -> Unit) {
     val load by (if (kind == MediaKind.TV) vm.tv else vm.radio).collectAsState()
     when (val s = load) {
-        LoadState.Loading -> Centered { Text("Loading channels…", color = Palette.TextDim) }
+        LoadState.Loading -> Centered { Text(stringResource(R.string.loading_channels), color = Palette.TextDim) }
         is LoadState.Failed -> Centered {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Couldn't load the channel list", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.load_failed), style = MaterialTheme.typography.titleLarge)
                 Text(s.message, color = Palette.TextDim)
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { vm.refresh() }) { Text("Try again") }
+                Button(onClick = { vm.refresh() }) { Text(stringResource(R.string.try_again)) }
             }
         }
         is LoadState.Ready -> BrowseContent(kind, s.channels, vm, onPlay)
@@ -66,10 +68,12 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
     var focused by remember { mutableStateOf<Channel?>(null) }
 
     val byId = remember(channels) { channels.associateBy { it.id } }
-    val rows: List<ChannelGroup> = remember(channels, settings.recents, settings.favorites) {
+    val continueTitle = stringResource(R.string.row_continue)
+    val favoritesTitle = stringResource(R.string.row_favorites)
+    val rows: List<ChannelGroup> = remember(channels, settings.recents, settings.favorites, continueTitle) {
         buildList {
-            settings.recents.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { add(ChannelGroup("Continue watching", it)) }
-            channels.filter { it.id in settings.favorites }.takeIf { it.isNotEmpty() }?.let { add(ChannelGroup("Favourites", it)) }
+            settings.recents.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { add(ChannelGroup(continueTitle, it)) }
+            channels.filter { it.id in settings.favorites }.takeIf { it.isNotEmpty() }?.let { add(ChannelGroup(favoritesTitle, it)) }
             addAll(channels.grouped())
         }
     }
@@ -130,7 +134,7 @@ private fun Hero(channel: Channel?, epg: com.tvgrtvradio.epg.EpgData, clock: Lon
             if (channel.kind == MediaKind.TV) {
                 NowNext(epg.at(channel.tvgId, clock), epg.next(channel.tvgId, clock), clock)
             } else {
-                Text("Press OK to listen · hold OK to add to favourites", style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint)
+                Text(stringResource(R.string.radio_hint), style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint)
             }
         }
     }

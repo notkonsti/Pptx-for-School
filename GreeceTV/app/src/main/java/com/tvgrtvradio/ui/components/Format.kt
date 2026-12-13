@@ -1,5 +1,9 @@
 package com.tvgrtvradio.ui.components
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.tvgrtvradio.R
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
@@ -9,26 +13,28 @@ import java.util.Locale
 
 private val zone: ZoneId get() = ZoneId.systemDefault()
 private val hm = DateTimeFormatter.ofPattern("HH:mm")
-private val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 
 fun Long.hhmm(): String = hm.format(Instant.ofEpochMilli(this).atZone(zone))
 
+@Composable
 fun Long.dayLabel(): String {
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val date = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
     val today = LocalDate.now(zone)
     return when (date) {
-        today -> "Today"
-        today.plusDays(1) -> "Tomorrow"
-        today.minusDays(1) -> "Yesterday"
-        else -> day.format(date)
+        today -> stringResource(R.string.today)
+        today.plusDays(1) -> stringResource(R.string.tomorrow)
+        today.minusDays(1) -> stringResource(R.string.yesterday)
+        else -> DateTimeFormatter.ofPattern("EEE d MMM", locale).format(date)
     }
 }
 
 fun timeRange(start: Long, end: Long) = "${start.hhmm()} – ${end.hhmm()}"
 
+@Composable
 fun Long.minutesText(): String {
-    val m = this / 60_000
-    return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
+    val m = (this / 60_000).toInt()
+    return if (m >= 60) stringResource(R.string.duration_h_min, m / 60, m % 60) else stringResource(R.string.duration_min, m)
 }
 
 fun Long.bytesText(): String = when {

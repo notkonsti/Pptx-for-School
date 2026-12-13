@@ -21,7 +21,11 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /** Loads the XMLTV programme guide and keeps a disk copy for instant start-up. */
-class EpgRepository(private val context: Context, private val client: OkHttpClient) {
+class EpgRepository(
+    private val context: Context,
+    private val client: OkHttpClient,
+    private val settings: com.tvgrtvradio.data.SettingsStore,
+) {
 
     private val _data = MutableStateFlow(EpgData())
     val data: StateFlow<EpgData> = _data.asStateFlow()
@@ -45,7 +49,8 @@ class EpgRepository(private val context: Context, private val client: OkHttpClie
 
     private suspend fun download() = withContext(Dispatchers.IO) {
         val tmp = File(context.filesDir, "guide.xml.part")
-        client.newCall(Request.Builder().url(GUIDE_URL).build()).execute().use { r ->
+        val url = settings.current().guideUrl
+        client.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             tmp.outputStream().use { r.body.byteStream().copyTo(it) }
         }
@@ -57,7 +62,6 @@ class EpgRepository(private val context: Context, private val client: OkHttpClie
     }
 
     companion object {
-        const val GUIDE_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/main/grgu.xml"
         private const val MAX_AGE_MS = 6 * 60 * 60 * 1000L
         private const val KEEP_PAST_MS = 6 * 60 * 60 * 1000L
 

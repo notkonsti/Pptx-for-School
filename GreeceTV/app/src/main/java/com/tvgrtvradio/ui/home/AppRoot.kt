@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -41,13 +42,13 @@ import com.tvgrtvradio.ui.settings.SearchScreen
 import com.tvgrtvradio.ui.settings.SettingsScreen
 import com.tvgrtvradio.ui.theme.Palette
 
-private enum class Tab(val title: String, val icon: Int) {
-    LIVE("Live TV", R.drawable.ic_tv),
-    GUIDE("Guide", R.drawable.ic_guide),
-    RADIO("Radio", R.drawable.ic_radio),
-    RECORDINGS("Recordings", R.drawable.ic_record),
-    SEARCH("Search", R.drawable.ic_search),
-    SETTINGS("Settings", R.drawable.ic_settings),
+private enum class Tab(val title: Int, val icon: Int) {
+    LIVE(R.string.tab_live, R.drawable.ic_tv),
+    GUIDE(R.string.tab_guide, R.drawable.ic_guide),
+    RADIO(R.string.tab_radio, R.drawable.ic_radio),
+    RECORDINGS(R.string.tab_recordings, R.drawable.ic_record),
+    SEARCH(R.string.tab_search, R.drawable.ic_search),
+    SETTINGS(R.string.tab_settings, R.drawable.ic_settings),
 }
 
 @Composable
@@ -77,7 +78,7 @@ fun AppRoot(vm: HomeViewModel, onPlay: (Channel) -> Unit, onPlayFile: (String) -
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(painterResource(t.icon), null, Modifier.size(16.dp))
-                            Text(t.title, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(t.title), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }

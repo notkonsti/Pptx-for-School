@@ -28,6 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import com.tvgrtvradio.R
+import com.tvgrtvradio.data.AppLanguage
+import com.tvgrtvradio.data.Settings
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -65,84 +76,188 @@ import com.tvgrtvradio.ui.theme.Palette
 @Composable
 fun SettingsScreen(vm: HomeViewModel) {
     val s by vm.settings.collectAsState()
-    var editing by remember { mutableStateOf<MediaKind?>(null) }
+    val context = LocalContext.current
+    var editing by remember { mutableStateOf<UrlTarget?>(null) }
+    var pickLanguage by remember { mutableStateOf(false) }
+    val language = remember { AppLanguage.current(context) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        item { Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp)) }
+        item { Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp)) }
+
+        header(R.string.section_general)
         item {
-            ListItem(
-                selected = false, onClick = { vm.setResumeLast(!s.resumeLastChannel) },
-                headlineContent = { Text("Start with the last channel") },
-                supportingContent = { Text("Open straight into what you watched last, like a cable box") },
-                trailingContent = { Switch(checked = s.resumeLastChannel, onCheckedChange = null) },
-            )
+            Row(stringResource(R.string.language), languageName(language), onClick = { pickLanguage = true })
         }
         item {
-            ListItem(
-                selected = false, onClick = { editing = MediaKind.TV },
-                headlineContent = { Text("TV playlist") },
-                supportingContent = { Text(s.tvPlaylistUrl, maxLines = 1) },
-            )
+            Toggle(stringResource(R.string.resume_last), stringResource(R.string.resume_last_desc), s.resumeLastChannel) {
+                vm.updateSettings { it.copy(resumeLastChannel = !it.resumeLastChannel) }
+            }
+        }
+
+        header(R.string.section_playback)
+        item {
+            Toggle(stringResource(R.string.auto_switch), stringResource(R.string.auto_switch_desc), s.autoSwitchStreams) {
+                vm.updateSettings { it.copy(autoSwitchStreams = !it.autoSwitchStreams) }
+            }
         }
         item {
-            ListItem(
-                selected = false, onClick = { editing = MediaKind.RADIO },
-                headlineContent = { Text("Radio playlist") },
-                supportingContent = { Text(s.radioPlaylistUrl, maxLines = 1) },
-            )
+            Row(stringResource(R.string.stall_timeout), stringResource(R.string.seconds_n, s.stallTimeoutSec), enabled = s.autoSwitchStreams) {
+                vm.updateSettings { it.copy(stallTimeoutSec = Settings.STALL_OPTIONS.after(it.stallTimeoutSec)) }
+            }
         }
         item {
-            ListItem(
-                selected = false, onClick = { vm.refresh(force = true) },
-                headlineContent = { Text("Refresh channels and guide") },
-                supportingContent = { Text("Lists refresh automatically on start; the guide every 6 hours") },
-            )
+            Row(stringResource(R.string.info_timeout), stringResource(R.string.seconds_n, s.infoTimeoutSec)) {
+                vm.updateSettings { it.copy(infoTimeoutSec = Settings.INFO_OPTIONS.after(it.infoTimeoutSec)) }
+            }
         }
         item {
-            ListItem(
-                selected = false, onClick = { vm.clearRecents() },
-                headlineContent = { Text("Clear watch history") },
-                supportingContent = { Text("${s.recents.size} channels in \"Continue watching\"") },
-            )
+            Toggle(
+                stringResource(R.string.invert_zap),
+                stringResource(if (s.invertZap) R.string.invert_zap_on else R.string.invert_zap_off),
+                s.invertZap,
+            ) { vm.updateSettings { it.copy(invertZap = !it.invertZap) } }
         }
         item {
-            ListItem(
-                selected = false, onClick = {},
-                headlineContent = { Text("Recording storage") },
-                supportingContent = { Text("${vm.dvrManager.freeBytes().bytesText()} free · ${vm.dvrManager.recordingsDir.path}", maxLines = 1) },
-            )
+            val labels = listOf(R.string.aspect_fit, R.string.aspect_zoom, R.string.aspect_fill)
+            Row(stringResource(R.string.aspect), stringResource(labels[s.aspectMode.coerceIn(0, 2)])) {
+                vm.updateSettings { it.copy(aspectMode = (it.aspectMode + 1) % 3) }
+            }
+        }
+
+        header(R.string.section_recording)
+        item {
+            Row(stringResource(R.string.pre_padding), stringResource(R.string.minutes_n, s.prePaddingMin), stringResource(R.string.padding_desc)) {
+                vm.updateSettings { it.copy(prePaddingMin = Settings.PRE_OPTIONS.after(it.prePaddingMin)) }
+            }
         }
         item {
-            ListItem(
-                selected = false, onClick = {},
-                headlineContent = { Text("Remote shortcuts") },
-                supportingContent = {
-                    Text("▲▼ / CH± change channel · OK channel list · hold OK choose stream · 0-9 jump to number · ⏯ pause live TV · ⏪⏩ rewind/skip · ● or red: record · yellow: favourite")
-                },
-            )
+            Row(stringResource(R.string.post_padding), stringResource(R.string.minutes_n, s.postPaddingMin), stringResource(R.string.padding_desc)) {
+                vm.updateSettings { it.copy(postPaddingMin = Settings.POST_OPTIONS.after(it.postPaddingMin)) }
+            }
         }
         item {
-            ListItem(
-                selected = false, onClick = {},
-                headlineContent = { Text("About") },
-                supportingContent = { Text("Greece TV & Radio ${BuildConfig.VERSION_NAME} · no ads, no tracking") },
-            )
+            val exact = vm.dvrManager.canScheduleExact()
+            Row(stringResource(R.string.exact_alarms), stringResource(if (exact) R.string.exact_on else R.string.exact_off)) {
+                if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching {
+                    context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                }
+            }
         }
+        item {
+            Row(stringResource(R.string.storage), stringResource(R.string.free_space, vm.dvrManager.freeBytes().bytesText()), vm.dvrManager.recordingsDir.path) {}
+        }
+
+        header(R.string.section_sources)
+        item { Row(stringResource(R.string.tv_playlist), s.tvPlaylistUrl) { editing = UrlTarget.TV } }
+        item { Row(stringResource(R.string.radio_playlist), s.radioPlaylistUrl) { editing = UrlTarget.RADIO } }
+        item { Row(stringResource(R.string.guide_source), s.guideUrl) { editing = UrlTarget.GUIDE } }
+        item { Row(stringResource(R.string.refresh), stringResource(R.string.refresh_desc)) { vm.refresh(force = true) } }
+
+        header(R.string.section_data)
+        item { Row(stringResource(R.string.clear_history), stringResource(R.string.clear_history_desc, s.recents.size)) { vm.clearRecents() } }
+        item { Row(stringResource(R.string.clear_favorites), stringResource(R.string.clear_favorites_desc, s.favorites.size)) { vm.clearFavorites() } }
+
+        header(R.string.section_about)
+        item { Row(stringResource(R.string.shortcuts), stringResource(R.string.shortcuts_desc)) {} }
+        item { Row(stringResource(R.string.app_name), stringResource(R.string.about_desc, BuildConfig.VERSION_NAME)) {} }
     }
 
-    editing?.let { kind ->
+    editing?.let { target ->
+        val (title, value, default) = when (target) {
+            UrlTarget.TV -> Triple(R.string.tv_playlist, s.tvPlaylistUrl, PlaylistRepository.DEFAULT_TV_URL)
+            UrlTarget.RADIO -> Triple(R.string.radio_playlist, s.radioPlaylistUrl, PlaylistRepository.DEFAULT_RADIO_URL)
+            UrlTarget.GUIDE -> Triple(R.string.guide_source, s.guideUrl, Settings.DEFAULT_GUIDE_URL)
+        }
         UrlDialog(
-            title = if (kind == MediaKind.TV) "TV playlist (M3U)" else "Radio playlist (M3U)",
-            initial = if (kind == MediaKind.TV) s.tvPlaylistUrl else s.radioPlaylistUrl,
-            default = if (kind == MediaKind.TV) PlaylistRepository.DEFAULT_TV_URL else PlaylistRepository.DEFAULT_RADIO_URL,
-            onSave = { vm.setPlaylistUrl(kind, it); editing = null },
+            title = stringResource(title), initial = value, default = default,
+            onSave = { url ->
+                when (target) {
+                    UrlTarget.TV -> vm.setPlaylistUrl(MediaKind.TV, url)
+                    UrlTarget.RADIO -> vm.setPlaylistUrl(MediaKind.RADIO, url)
+                    UrlTarget.GUIDE -> vm.setGuideUrl(url)
+                }
+                editing = null
+            },
             onDismiss = { editing = null },
         )
     }
+
+    if (pickLanguage) {
+        LanguageDialog(language, onPick = { tag ->
+            pickLanguage = false
+            (context.findActivity())?.let { AppLanguage.set(it, tag) }
+        }, onDismiss = { pickLanguage = false })
+    }
+}
+
+private enum class UrlTarget { TV, RADIO, GUIDE }
+
+private fun <T> List<T>.after(value: T): T = this[(indexOf(value) + 1).mod(size)]
+
+private fun Context.findActivity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
+    return null
+}
+
+@Composable
+private fun languageName(tag: String): String = when (tag) {
+    "de" -> stringResource(R.string.language_de)
+    "el" -> stringResource(R.string.language_el)
+    else -> stringResource(R.string.language_system)
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.header(title: Int) = item {
+    Text(
+        stringResource(title).uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = Palette.Accent,
+        modifier = Modifier.padding(top = 20.dp, bottom = 4.dp, start = 16.dp),
+    )
+}
+
+@Composable
+private fun Row(title: String, value: String, description: String? = null, enabled: Boolean = true, onClick: () -> Unit) {
+    ListItem(
+        selected = false, enabled = enabled, onClick = onClick,
+        headlineContent = { Text(title) },
+        supportingContent = { Text(description ?: value, maxLines = 2) },
+        trailingContent = if (description != null) ({ Text(value, style = MaterialTheme.typography.labelLarge) }) else null,
+    )
+}
+
+@Composable
+private fun Toggle(title: String, description: String, checked: Boolean, onToggle: () -> Unit) {
+    ListItem(
+        selected = false, onClick = onToggle,
+        headlineContent = { Text(title) },
+        supportingContent = { Text(description) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    )
+}
+
+@Composable
+private fun LanguageDialog(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.width(480.dp).clip(RoundedCornerShape(20.dp)).background(Palette.Surface).padding(24.dp)) {
+            Text(stringResource(R.string.language), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 12.dp))
+            AppLanguage.supported.forEach { tag ->
+                ListItem(
+                    selected = tag == current,
+                    onClick = { onPick(tag) },
+                    modifier = if (tag == current) Modifier.focusRequester(focus) else Modifier,
+                    headlineContent = { Text(languageName(tag)) },
+                    trailingContent = { if (tag == current) Chip("✓", color = Palette.Accent) },
+                )
+            }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 @Composable
@@ -156,9 +271,9 @@ private fun UrlDialog(title: String, initial: String, default: String, onSave: (
             TvTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), KeyboardType.Uri)
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { onSave(text) }) { Text("Save") }
-                OutlinedButton(onClick = { onSave(default) }) { Text("Restore default") }
-                OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                Button(onClick = { onSave(text) }) { Text(stringResource(R.string.save)) }
+                OutlinedButton(onClick = { onSave(default) }) { Text(stringResource(R.string.restore_default)) }
+                OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
         }
     }
@@ -216,12 +331,12 @@ fun SearchScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Cha
     ) {
         item {
             TvTextField(query, { query = it }, Modifier.padding(horizontal = 48.dp).width(640.dp),
-                placeholder = "Search channels, stations and programmes")
+                placeholder = stringResource(R.string.search_hint))
         }
-        if (tvHits.isNotEmpty()) item { HitRow("TV channels", tvHits, settings.favorites, vm, onPlay) }
-        if (radioHits.isNotEmpty()) item { HitRow("Radio stations", radioHits, settings.favorites, vm, onPlay) }
+        if (tvHits.isNotEmpty()) item { HitRow(stringResource(R.string.search_tv), tvHits, settings.favorites, vm, onPlay) }
+        if (radioHits.isNotEmpty()) item { HitRow(stringResource(R.string.search_radio), radioHits, settings.favorites, vm, onPlay) }
         if (progHits.isNotEmpty()) {
-            item { Text("On the guide", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 48.dp)) }
+            item { Text(stringResource(R.string.search_guide), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 48.dp)) }
             items(progHits, key = { it.second.id }) { (ch, p) ->
                 ListItem(
                     selected = false,
@@ -230,12 +345,12 @@ fun SearchScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Cha
                     leadingContent = { ChannelLogo(ch.logo, ch.name, Modifier.width(80.dp).height(45.dp), padding = 5.dp) },
                     headlineContent = { Text(p.title, maxLines = 1) },
                     supportingContent = { Text("${ch.name} · ${p.start.dayLabel()} ${timeRange(p.start, p.stop)}") },
-                    trailingContent = { if (p.isLive(clock)) Chip("LIVE", color = Palette.Live) },
+                    trailingContent = { if (p.isLive(clock)) Chip(stringResource(R.string.chip_live), color = Palette.Live) },
                 )
             }
         }
         if (key.length >= 2 && tvHits.isEmpty() && radioHits.isEmpty() && progHits.isEmpty()) {
-            item { Text("No results for \"$query\"", color = Palette.TextDim, modifier = Modifier.padding(start = 48.dp)) }
+            item { Text(stringResource(R.string.no_results, query), color = Palette.TextDim, modifier = Modifier.padding(start = 48.dp)) }
         }
     }
 }

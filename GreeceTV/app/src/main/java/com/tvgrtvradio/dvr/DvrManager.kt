@@ -8,7 +8,9 @@ import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import androidx.core.content.ContextCompat
+import com.tvgrtvradio.R
 import com.tvgrtvradio.data.Channel
+import com.tvgrtvradio.data.SettingsStore
 import com.tvgrtvradio.data.canRecord
 import com.tvgrtvradio.epg.EpgData
 import com.tvgrtvradio.epg.Programme
@@ -16,7 +18,7 @@ import java.io.File
 import java.util.UUID
 
 /** Cable-box style DVR: one-off and series recordings, scheduled with exact alarms. */
-class DvrManager(private val context: Context, val store: DvrStore) {
+class DvrManager(private val context: Context, val store: DvrStore, private val settings: SettingsStore) {
 
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
@@ -42,7 +44,10 @@ class DvrManager(private val context: Context, val store: DvrStore) {
     suspend fun schedule(channel: Channel, programme: Programme, ruleId: String? = null): Recording? {
         if (!channel.canRecord) return null
         findFor(programme)?.let { return it }
+        val prefs = settings.current()
         val rec = Recording(
+            prePaddingMs = prefs.prePaddingMin * 60_000L,
+            postPaddingMs = prefs.postPaddingMin * 60_000L,
             id = UUID.randomUUID().toString(),
             channelId = channel.id, channelName = channel.name, channelLogo = channel.logo,
             title = programme.title, description = programme.description,
@@ -117,10 +122,10 @@ class DvrManager(private val context: Context, val store: DvrStore) {
                     store.updateRecording(rec.id) {
                         val ok = (it.filePath?.let(::File)?.length() ?: 0) > 0
                         it.copy(status = if (ok) RecStatus.COMPLETED else RecStatus.FAILED,
-                            error = if (ok) "Recording was interrupted" else "Recording was interrupted before any data was saved")
+                            error = context.getString(if (ok) R.string.dvr_interrupted else R.string.dvr_interrupted_empty))
                     }
                 rec.status == RecStatus.SCHEDULED && rec.recordUntil <= now ->
-                    store.updateRecording(rec.id) { it.copy(status = RecStatus.FAILED, error = "Missed: the box was off or the app could not start in time") }
+                    store.updateRecording(rec.id) { it.copy(status = RecStatus.FAILED, error = context.getString(R.string.dvr_missed)) }
                 rec.status == RecStatus.SCHEDULED && rec.recordFrom <= now -> startNow(rec.id)
                 rec.status == RecStatus.SCHEDULED -> arm(rec)
             }

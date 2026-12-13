@@ -55,13 +55,13 @@ class PlaylistRepository(
         try {
             val text = download(url)
             val parsed = withContext(Dispatchers.Default) { M3uParser.parse(text, kind) }
-            if (parsed.isEmpty()) throw IOException("The playlist is empty or not in M3U format")
+            if (parsed.isEmpty()) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_empty))
             withContext(Dispatchers.IO) { cache.writeText(text) }
             flow.value = LoadState.Ready(parsed, fromCache = false)
         } catch (e: IOException) {
             flow.update { current ->
                 if (current is LoadState.Ready) current
-                else LoadState.Failed(e.message ?: "Network error")
+                else LoadState.Failed(e.message ?: context.getString(com.tvgrtvradio.R.string.network_error))
             }
         }
     }
@@ -73,7 +73,7 @@ class PlaylistRepository(
     private suspend fun download(url: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).header("Cache-Control", "no-cache").build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code} while loading the playlist")
+            if (!response.isSuccessful) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_http, response.code))
             response.body.string()
         }
     }

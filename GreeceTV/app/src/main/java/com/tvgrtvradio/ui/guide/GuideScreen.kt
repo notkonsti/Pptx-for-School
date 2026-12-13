@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +44,7 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import com.tvgrtvradio.R
 import com.tvgrtvradio.data.Channel
 import com.tvgrtvradio.data.LoadState
 import com.tvgrtvradio.dvr.RecStatus
@@ -66,7 +68,7 @@ private const val SLOT_MS = 30 * 60_000L
 private const val GAP_CHUNK_MS = 60 * 60_000L
 private const val MAX_AHEAD_MS = 5 * 24 * 60 * 60_000L
 
-private enum class Filter(val label: String) { GUIDE("With listings"), FAVOURITES("Favourites"), ALL("All channels") }
+private enum class Filter(val label: Int) { GUIDE(R.string.filter_listings), FAVOURITES(R.string.filter_favorites), ALL(R.string.filter_all) }
 
 /** A guide cell: a real programme or filler for times without listings. */
 private data class Cell(val start: Long, val stop: Long, val programme: Programme?)
@@ -83,8 +85,8 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
     var focus by remember { mutableStateOf<Pair<Channel, Cell>?>(null) }
 
     val all = (load as? LoadState.Ready)?.channels
-    if (all == null) { Centered { Text("Loading channels…", color = Palette.TextDim) }; return }
-    if (epg.isEmpty) { Centered { Text("Loading the programme guide…", color = Palette.TextDim) }; return }
+    if (all == null) { Centered { Text(stringResource(R.string.loading_channels), color = Palette.TextDim) }; return }
+    if (epg.isEmpty) { Centered { Text(stringResource(R.string.loading_guide), color = Palette.TextDim) }; return }
 
     val channels = remember(all, epg, filter, settings.favorites) {
         when (filter) {
@@ -119,14 +121,14 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
             ) {
                 Filter.entries.forEach { f ->
                     FilterChip(selected = filter == f, onClick = { filter = f }) {
-                        Text(f.label, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(f.label), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
         TimeRuler(windowStart, windowEnd, totalWidth, scroll, clock)
         if (channels.isEmpty()) {
-            Centered { Text("No channels match this filter", color = Palette.TextDim) }
+            Centered { Text(stringResource(R.string.no_channels_filter), color = Palette.TextDim) }
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -150,15 +152,15 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
 private fun InfoPanel(focus: Pair<Channel, Cell>?, clock: Long) {
     Column(Modifier.fillMaxWidth().height(96.dp).padding(start = 48.dp, end = 440.dp, top = 4.dp, bottom = 4.dp)) {
         val (channel, cell) = focus ?: run {
-            Text("Programme guide", style = MaterialTheme.typography.titleLarge)
-            Text("OK on a programme for details, recording and series recording. OK on a channel to watch.",
+            Text(stringResource(R.string.guide_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.guide_hint),
                 color = Palette.TextDim, style = MaterialTheme.typography.bodyMedium)
             return@Column
         }
         val p = cell.programme
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(p?.title ?: channel.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (p?.isLive(clock) == true) Chip("LIVE", color = Palette.Live)
+            if (p?.isLive(clock) == true) Chip(stringResource(R.string.chip_live), color = Palette.Live)
             p?.rating?.let { Chip(it) }
             p?.category?.let { Chip(it) }
         }
@@ -168,7 +170,7 @@ private fun InfoPanel(focus: Pair<Channel, Cell>?, clock: Long) {
             color = Palette.TextDim, style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            p?.description ?: "No listings for this time slot.",
+            p?.description ?: stringResource(R.string.no_listings_slot),
             color = Palette.TextFaint, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -274,7 +276,7 @@ private fun ProgrammeCell(cell: Cell, clock: Long, booked: Set<String>, modifier
         Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (p != null && p.id in booked) RecDot(size = 8.dp)
-                Text(p?.title ?: "No listings", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p?.title ?: stringResource(R.string.no_listings), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (p != null) {
                 Text(timeRange(p.start, p.stop), style = MaterialTheme.typography.bodySmall, maxLines = 1)

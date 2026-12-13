@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -39,6 +40,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
+import com.tvgrtvradio.R
 import com.tvgrtvradio.dvr.RecStatus
 import com.tvgrtvradio.dvr.Recording
 import com.tvgrtvradio.ui.components.ChannelLogo
@@ -67,10 +69,10 @@ fun RecordingsScreen(vm: HomeViewModel, onPlayFile: (String) -> Unit) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Recordings", style = MaterialTheme.typography.headlineSmall)
-                Chip("${vm.dvrManager.freeBytes().bytesText()} free")
-                Chip("${done.count { it.status == RecStatus.COMPLETED }} recorded")
-                Chip("${scheduled.size} scheduled")
+                Text(stringResource(R.string.tab_recordings), style = MaterialTheme.typography.headlineSmall)
+                Chip(stringResource(R.string.free_space, vm.dvrManager.freeBytes().bytesText()))
+                Chip(stringResource(R.string.n_recorded, done.count { it.status == RecStatus.COMPLETED }))
+                Chip(stringResource(R.string.n_scheduled, scheduled.size))
             }
             if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Spacer(Modifier.height(12.dp))
@@ -81,35 +83,35 @@ fun RecordingsScreen(vm: HomeViewModel, onPlayFile: (String) -> Unit) {
                             context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
                         }
                     },
-                    headlineContent = { Text("Allow on-time recordings") },
-                    supportingContent = { Text("Grant \"Alarms & reminders\" so scheduled recordings start exactly on time while the app is closed.") },
+                    headlineContent = { Text(stringResource(R.string.allow_exact_title)) },
+                    supportingContent = { Text(stringResource(R.string.allow_exact_body)) },
                     leadingContent = { Chip("!", color = Palette.Record) },
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Text("Tip: open the Guide and press OK on any programme to record it or the whole series.",
+            Text(stringResource(R.string.recordings_tip),
                 style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint)
         }
-        section("Recording now", now) { selected = it }
-        section("Scheduled", scheduled) { selected = it }
-        section("Recorded", done) { selected = it }
+        section(R.string.section_recording_now, now) { selected = it }
+        section(R.string.section_scheduled, scheduled) { selected = it }
+        section(R.string.section_recorded, done) { selected = it }
         if (dvr.rules.isNotEmpty()) {
-            item { SectionTitle("Series recordings") }
+            item { SectionTitle(stringResource(R.string.section_series)) }
             items(dvr.rules, key = { it.id }) { rule ->
                 ListItem(
                     selected = false,
                     onClick = { vm.removeSeries(rule.id) },
                     headlineContent = { Text(rule.title) },
-                    supportingContent = { Text("${rule.channelName} · every airing · press OK to stop the series") },
-                    trailingContent = { Chip("SERIES", color = Palette.AccentSoft) },
+                    supportingContent = { Text(stringResource(R.string.series_every, rule.channelName)) },
+                    trailingContent = { Chip(stringResource(R.string.chip_series), color = Palette.AccentSoft) },
                 )
             }
         }
         if (dvr.recordings.isEmpty() && dvr.rules.isEmpty()) {
             item {
                 Spacer(Modifier.height(48.dp))
-                Text("Nothing recorded yet.", style = MaterialTheme.typography.titleLarge, color = Palette.TextDim)
-                Text("Press the record button (or the red button) while watching, or pick a programme in the Guide.",
+                Text(stringResource(R.string.nothing_recorded), style = MaterialTheme.typography.titleLarge, color = Palette.TextDim)
+                Text(stringResource(R.string.nothing_recorded_hint),
                     color = Palette.TextFaint)
             }
         }
@@ -126,9 +128,9 @@ fun RecordingsScreen(vm: HomeViewModel, onPlayFile: (String) -> Unit) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(title: String, list: List<Recording>, onClick: (Recording) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.section(title: Int, list: List<Recording>, onClick: (Recording) -> Unit) {
     if (list.isEmpty()) return
-    item { SectionTitle(title) }
+    item { SectionTitle(stringResource(title)) }
     items(list, key = { it.id }) { rec -> RecordingRow(rec) { onClick(rec) } }
 }
 
@@ -154,9 +156,9 @@ private fun RecordingRow(rec: Recording, onClick: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (rec.sizeBytes > 0) Text(rec.sizeBytes.bytesText(), style = MaterialTheme.typography.bodySmall)
                 when (rec.status) {
-                    RecStatus.RECORDING -> Chip("● REC", color = Palette.Record)
-                    RecStatus.SCHEDULED -> Chip("SCHEDULED", color = Palette.AccentSoft)
-                    RecStatus.FAILED -> Chip(if (rec.sizeBytes > 0) "PARTIAL" else "FAILED", color = Palette.SurfaceHigh, textColor = Palette.Record)
+                    RecStatus.RECORDING -> Chip("● " + stringResource(R.string.chip_rec), color = Palette.Record)
+                    RecStatus.SCHEDULED -> Chip(stringResource(R.string.chip_planned), color = Palette.AccentSoft)
+                    RecStatus.FAILED -> Chip(stringResource(if (rec.sizeBytes > 0) R.string.chip_partial else R.string.chip_failed), color = Palette.SurfaceHigh, textColor = Palette.Record)
                     else -> Unit
                 }
             }
@@ -178,14 +180,14 @@ private fun RecordingActions(rec: Recording, onPlay: () -> Unit, onStop: () -> U
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val playable = rec.filePath != null && rec.status != RecStatus.SCHEDULED
-                if (playable) Button(onClick = onPlay, modifier = Modifier.focusRequester(first)) { Text("Play") }
+                if (playable) Button(onClick = onPlay, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.play)) }
                 when (rec.status) {
-                    RecStatus.RECORDING -> OutlinedButton(onClick = onStop, modifier = if (!playable) Modifier.focusRequester(first) else Modifier) { Text("Stop recording") }
-                    RecStatus.SCHEDULED -> OutlinedButton(onClick = onStop, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
+                    RecStatus.RECORDING -> OutlinedButton(onClick = onStop, modifier = if (!playable) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.stop_recording)) }
+                    RecStatus.SCHEDULED -> OutlinedButton(onClick = onStop, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.cancel)) }
                     else -> Unit
                 }
                 OutlinedButton(onClick = onDelete, modifier = if (!playable && rec.status != RecStatus.RECORDING && rec.status != RecStatus.SCHEDULED) Modifier.focusRequester(first) else Modifier) {
-                    Text("Delete")
+                    Text(stringResource(R.string.delete))
                 }
             }
         }

@@ -18,7 +18,7 @@ class DvrAlarmReceiver : BroadcastReceiver() {
                 val id = intent.getStringExtra(EXTRA_ID) ?: return
                 runCatching { dvr.startNow(id) }.onFailure { e ->
                     dvr.store.updateRecordingBlocking(id) {
-                        it.copy(status = RecStatus.FAILED, error = "Android blocked the recording from starting (${e.javaClass.simpleName}). Allow \"Alarms & reminders\" for this app.")
+                        it.copy(status = RecStatus.FAILED, error = context.getString(com.tvgrtvradio.R.string.dvr_blocked) + " (${e.javaClass.simpleName})")
                     }
                 }
             }

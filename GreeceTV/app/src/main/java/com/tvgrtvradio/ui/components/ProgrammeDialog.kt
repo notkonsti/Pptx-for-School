@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -80,12 +81,12 @@ fun ProgrammeDialog(
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (live) Chip("LIVE", color = Palette.Live)
+                if (live) Chip(stringResource(R.string.chip_live), color = Palette.Live)
                 programme.rating?.let { Chip(it) }
                 programme.category?.let { Chip(it) }
-                if (recording?.status == RecStatus.RECORDING) Chip("● RECORDING", color = Palette.Record)
-                else if (recording?.status == RecStatus.SCHEDULED) Chip("● SCHEDULED", color = Palette.Record.copy(alpha = 0.6f))
-                if (seriesRule != null) Chip("SERIES", color = Palette.AccentSoft)
+                if (recording?.status == RecStatus.RECORDING) Chip(stringResource(R.string.chip_recording), color = Palette.Record)
+                else if (recording?.status == RecStatus.SCHEDULED) Chip(stringResource(R.string.chip_scheduled), color = Palette.Record.copy(alpha = 0.6f))
+                if (seriesRule != null) Chip(stringResource(R.string.chip_series), color = Palette.AccentSoft)
             }
             if (live) {
                 Spacer(Modifier.height(12.dp))
@@ -105,12 +106,12 @@ fun ProgrammeDialog(
             Spacer(Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (live) {
-                    Button(onClick = onWatch, modifier = Modifier.focusRequester(first)) { Text("Watch live") }
+                    Button(onClick = onWatch, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.watch_live)) }
                 }
                 if (!past && channel.canRecord) {
                     if (booked) {
                         OutlinedButton(onClick = onCancelRecording, modifier = if (!live) Modifier.focusRequester(first) else Modifier) {
-                            Text(if (recording?.status == RecStatus.RECORDING) "Stop recording" else "Cancel recording")
+                            Text(stringResource(if (recording.status == RecStatus.RECORDING) R.string.stop_recording else R.string.cancel_recording))
                         }
                     } else {
                         Button(
@@ -120,22 +121,22 @@ fun ProgrammeDialog(
                         ) {
                             Icon(painterResource(R.drawable.ic_record), null, Modifier.size(14.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Record")
+                            Text(stringResource(R.string.record))
                         }
                     }
                     if (seriesRule == null) {
-                        OutlinedButton(onClick = onRecordSeries) { Text("Record series") }
+                        OutlinedButton(onClick = onRecordSeries) { Text(stringResource(R.string.record_series)) }
                     } else {
-                        OutlinedButton(onClick = onCancelSeries) { Text("Stop series") }
+                        OutlinedButton(onClick = onCancelSeries) { Text(stringResource(R.string.stop_series)) }
                     }
                 }
                 if (past || !channel.canRecord && !live) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Close") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.close)) }
                 }
             }
             if (!channel.canRecord && !past) {
                 Spacer(Modifier.height(12.dp))
-                Text("This channel uses an encrypted DASH stream, so it can be watched but not recorded.",
+                Text(stringResource(R.string.not_recordable_note),
                     style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint)
             }
         }

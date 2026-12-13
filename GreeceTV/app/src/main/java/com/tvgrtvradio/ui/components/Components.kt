@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -167,7 +168,7 @@ fun NowNext(now: Programme?, next: Programme?, clock: Long, modifier: Modifier =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (now != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("NOW", color = Palette.Live)
+                Chip(stringResource(R.string.chip_now), color = Palette.Live)
                 Text(now.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 now.rating?.let { Chip(it) }
                 Text(timeRange(now.start, now.stop), style = MaterialTheme.typography.bodySmall, color = Palette.TextDim)
@@ -176,7 +177,7 @@ fun NowNext(now: Programme?, next: Programme?, clock: Long, modifier: Modifier =
         }
         if (next != null) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("NEXT")
+                Chip(stringResource(R.string.chip_next))
                 Text(next.title, style = MaterialTheme.typography.bodyMedium, color = Palette.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(next.start.hhmm(), style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint)
             }

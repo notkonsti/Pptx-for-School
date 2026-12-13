@@ -28,8 +28,8 @@ class GreeceTvApp : Application(), SingletonImageLoader.Factory {
 
     val settings: SettingsStore by lazy { SettingsStore(this) }
     val playlists: PlaylistRepository by lazy { PlaylistRepository(this, httpClient, settings) }
-    val epg: EpgRepository by lazy { EpgRepository(this, httpClient) }
-    val dvr: DvrManager by lazy { DvrManager(this, DvrStore(this)) }
+    val epg: EpgRepository by lazy { EpgRepository(this, httpClient, settings) }
+    val dvr: DvrManager by lazy { DvrManager(this, DvrStore(this), settings) }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)

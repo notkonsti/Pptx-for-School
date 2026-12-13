@@ -50,6 +50,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleFavorite(id: String) = viewModelScope.launch { app.settings.toggleFavorite(id) }
     fun setResumeLast(enabled: Boolean) = viewModelScope.launch { app.settings.setResumeLast(enabled) }
     fun clearRecents() = viewModelScope.launch { app.settings.clearRecents() }
+    fun clearFavorites() = viewModelScope.launch { app.settings.clearFavorites() }
+    fun updateSettings(transform: (Settings) -> Settings) = viewModelScope.launch { app.settings.update(transform) }
+
+    fun setGuideUrl(url: String) = viewModelScope.launch {
+        app.settings.update { it.copy(guideUrl = url.trim().ifEmpty { Settings.DEFAULT_GUIDE_URL }) }
+        app.epg.load(force = true)
+    }
 
     fun setPlaylistUrl(kind: MediaKind, url: String) = viewModelScope.launch {
         app.settings.setPlaylistUrl(kind, url)
