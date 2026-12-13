@@ -1,0 +1,66 @@
+package com.tvgrtvradio.ui.home
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.tvgrtvradio.app
+import com.tvgrtvradio.data.Channel
+import com.tvgrtvradio.data.LoadState
+import com.tvgrtvradio.data.MediaKind
+import com.tvgrtvradio.data.Settings
+import com.tvgrtvradio.epg.Programme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class HomeViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application.app
+    val dvrManager = app.dvr
+
+    val tv: StateFlow<LoadState> = app.playlists.state(MediaKind.TV)
+    val radio: StateFlow<LoadState> = app.playlists.state(MediaKind.RADIO)
+    val epg = app.epg.data
+    val dvr = app.dvr.store.state
+    val settings: StateFlow<Settings> = app.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
+    /** Wall clock for progress bars and the guide's "now" line. */
+    val clock: StateFlow<Long> = flow {
+        while (true) { emit(System.currentTimeMillis()); delay(30_000) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
+
+    init {
+        refresh(force = false)
+    }
+
+    fun refresh(force: Boolean = true) {
+        viewModelScope.launch { app.playlists.load(MediaKind.RADIO, force) }
+        viewModelScope.launch {
+            app.playlists.load(MediaKind.TV, force)
+            app.epg.load(force)
+            app.dvr.applySeriesRules(app.playlists.channels(MediaKind.TV), app.epg.data.value)
+            app.dvr.reconcile()
+        }
+    }
+
+    fun channels(kind: MediaKind): List<Channel> = app.playlists.channels(kind)
+
+    fun toggleFavorite(id: String) = viewModelScope.launch { app.settings.toggleFavorite(id) }
+    fun setResumeLast(enabled: Boolean) = viewModelScope.launch { app.settings.setResumeLast(enabled) }
+    fun clearRecents() = viewModelScope.launch { app.settings.clearRecents() }
+
+    fun setPlaylistUrl(kind: MediaKind, url: String) = viewModelScope.launch {
+        app.settings.setPlaylistUrl(kind, url)
+        app.playlists.load(kind, force = true)
+    }
+
+    fun record(channel: Channel, programme: Programme) = viewModelScope.launch { app.dvr.schedule(channel, programme) }
+    fun recordSeries(channel: Channel, programme: Programme) = viewModelScope.launch {
+        app.dvr.addSeries(channel, programme.title, epg.value)
+    }
+    fun cancelRecording(id: String) = viewModelScope.launch { app.dvr.cancel(id) }
+    fun deleteRecording(id: String) = viewModelScope.launch { app.dvr.delete(id) }
+    fun removeSeries(ruleId: String) = viewModelScope.launch { app.dvr.removeSeries(ruleId) }
+}

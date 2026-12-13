@@ -1,0 +1,87 @@
+package com.tvgrtvradio.data
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+
+sealed interface LoadState {
+    data object Loading : LoadState
+    data class Ready(val channels: List<Channel>, val fromCache: Boolean) : LoadState
+    data class Failed(val message: String) : LoadState
+}
+
+/**
+ * Downloads the playlists, keeps the last good copy on disk so the app
+ * still opens instantly (and offline-tolerant) on the next launch.
+ */
+class PlaylistRepository(
+    private val context: Context,
+    private val client: OkHttpClient,
+    private val settings: SettingsStore,
+) {
+    private val states = MediaKind.entries.associateWith { MutableStateFlow<LoadState>(LoadState.Loading) }
+    private val locks = MediaKind.entries.associateWith { Mutex() }
+
+    fun state(kind: MediaKind): StateFlow<LoadState> = states.getValue(kind).asStateFlow()
+
+    fun channels(kind: MediaKind): List<Channel> =
+        (states.getValue(kind).value as? LoadState.Ready)?.channels.orEmpty()
+
+    fun find(id: String): Channel? =
+        MediaKind.entries.firstNotNullOfOrNull { k -> channels(k).firstOrNull { it.id == id } }
+
+    /** Shows the disk cache immediately (if any) then refreshes from the network. */
+    suspend fun load(kind: MediaKind, force: Boolean = false) = locks.getValue(kind).withLock {
+        val flow = states.getValue(kind)
+        if (!force && flow.value is LoadState.Ready && !(flow.value as LoadState.Ready).fromCache) return@withLock
+
+        val cache = cacheFile(kind)
+        if (flow.value !is LoadState.Ready && cache.exists()) {
+            val cached = withContext(Dispatchers.Default) { M3uParser.parse(cache.readText(), kind) }
+            if (cached.isNotEmpty()) flow.value = LoadState.Ready(cached, fromCache = true)
+        }
+
+        val url = settings.current().let { if (kind == MediaKind.TV) it.tvPlaylistUrl else it.radioPlaylistUrl }
+        try {
+            val text = download(url)
+            val parsed = withContext(Dispatchers.Default) { M3uParser.parse(text, kind) }
+            if (parsed.isEmpty()) throw IOException("The playlist is empty or not in M3U format")
+            withContext(Dispatchers.IO) { cache.writeText(text) }
+            flow.value = LoadState.Ready(parsed, fromCache = false)
+        } catch (e: IOException) {
+            flow.update { current ->
+                if (current is LoadState.Ready) current
+                else LoadState.Failed(e.message ?: "Network error")
+            }
+        }
+    }
+
+    suspend fun ensureLoaded(kind: MediaKind) {
+        if (states.getValue(kind).value !is LoadState.Ready) load(kind)
+    }
+
+    private suspend fun download(url: String): String = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url).header("Cache-Control", "no-cache").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} while loading the playlist")
+            response.body.string()
+        }
+    }
+
+    private fun cacheFile(kind: MediaKind) = File(context.filesDir, "playlist_${kind.name.lowercase()}.m3u")
+
+    companion object {
+        const val DEFAULT_TV_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/refs/heads/main/tst/gv2"
+        const val DEFAULT_RADIO_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/refs/heads/main/grra.txt"
+    }
+}

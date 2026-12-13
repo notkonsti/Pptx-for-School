@@ -1,0 +1,403 @@
+package com.tvgrtvradio.player
+
+import android.app.Application
+import android.view.KeyEvent
+import androidx.annotation.OptIn
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import com.tvgrtvradio.app
+import com.tvgrtvradio.data.Channel
+import com.tvgrtvradio.data.MediaKind
+import com.tvgrtvradio.data.canRecord
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PlayerUiState(
+    val channel: Channel? = null,
+    val channels: List<Channel> = emptyList(),
+    val buffering: Boolean = true,
+    val error: String? = null,
+    val showInfo: Boolean = true,
+    val showList: Boolean = false,
+    val digits: String = "",
+    val nowPlaying: String? = null,
+    val quality: String? = null,
+    val paused: Boolean = false,
+    /** How far behind the live edge we are (time-shift), in ms. */
+    val behindLiveMs: Long = 0,
+    val message: String? = null,
+    /** Which of the channel's sources is playing, and which ones already failed. */
+    val streamIndex: Int = 0,
+    val failedStreams: Set<Int> = emptySet(),
+    val showStreams: Boolean = false,
+)
+
+@OptIn(UnstableApi::class)
+class PlayerViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application.app
+    private val streams = StreamFactory(app.httpClient)
+
+    val player: ExoPlayer = ExoPlayer.Builder(
+        application,
+        DefaultRenderersFactory(application)
+            .setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON),
+    )
+        .setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            /* handleAudioFocus = */ true,
+        )
+        .setHandleAudioBecomingNoisy(true)
+        // Lets the Google TV Streamer switch the HDMI output to the stream's frame rate (25/50 Hz for Greek TV).
+        .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
+        .build()
+
+    /** Exposes playback to Google TV (system media controls, Assistant, HDMI-CEC play/pause). */
+    private val session = MediaSession.Builder(application, player).build()
+
+    private val _state = MutableStateFlow(PlayerUiState())
+    val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    val epg = app.epg.data
+    val dvr = app.dvr.store.state
+
+    val favorites: StateFlow<Set<String>> = app.settings.settings.map { it.favorites }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private var infoJob: Job? = null
+    private var digitJob: Job? = null
+    private var retryJob: Job? = null
+    private var messageJob: Job? = null
+    private var retries = 0
+    private var watchdog: Job? = null
+    private var previousChannel: Channel? = null
+
+    init {
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                _state.update { it.copy(buffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE && it.error == null) }
+                if (playbackState == Player.STATE_READY) {
+                    retries = 0
+                    watchdog?.cancel()
+                    _state.value.channel?.let { workingStream[it.id] = _state.value.streamIndex }
+                }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    player.seekToDefaultPosition(); player.prepare(); return
+                }
+                // Geo-blocked, offline or broken source: move on to the channel's next stream.
+                if (tryNextStream()) return
+                if (retries < MAX_AUTO_RETRIES) {
+                    retries++
+                    retryJob?.cancel()
+                    retryJob = viewModelScope.launch { delay(1500L * retries); player.prepare() }
+                    return
+                }
+                _state.update { it.copy(buffering = false, error = describe(error)) }
+            }
+
+            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+                // ICY "StreamTitle" from radio stations arrives here.
+                val title = mediaMetadata.title?.toString()?.trim()
+                val channel = _state.value.channel
+                _state.update { it.copy(nowPlaying = title?.takeIf { t -> t.isNotEmpty() && t != channel?.name }) }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _state.update { it.copy(paused = !player.playWhenReady) }
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) = updateQuality()
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) = updateQuality()
+        })
+    }
+
+    init {
+        // Time-shift indicator.
+        viewModelScope.launch {
+            while (true) {
+                delay(1_000)
+                val behind = if (player.isCurrentMediaItemLive && player.duration != C.TIME_UNSET) {
+                    (player.duration - player.currentPosition).coerceAtLeast(0)
+                } else 0L
+                if (behind != _state.value.behindLiveMs) _state.update { it.copy(behindLiveMs = behind) }
+            }
+        }
+        viewModelScope.launch { app.epg.load() }
+    }
+
+    fun open(channelId: String) {
+        viewModelScope.launch {
+            val kind = if (channelId.startsWith(MediaKind.RADIO.name)) MediaKind.RADIO else MediaKind.TV
+            app.playlists.ensureLoaded(kind)
+            val list = app.playlists.channels(kind)
+            val channel = list.firstOrNull { it.id == channelId } ?: list.firstOrNull() ?: return@launch
+            _state.update { it.copy(channels = list) }
+            play(channel)
+        }
+    }
+
+    private fun play(channel: Channel) {
+        _state.value.channel?.takeIf { it.id != channel.id }?.let { previousChannel = it }
+        val start = (workingStream[channel.id] ?: 0).coerceIn(0, channel.streams.lastIndex)
+        _state.update { it.copy(channel = channel, failedStreams = emptySet(), showStreams = false) }
+        playStream(start)
+        viewModelScope.launch { app.settings.markWatched(channel.id) }
+    }
+
+    /** Plays one specific source of the current channel. */
+    private fun playStream(index: Int) {
+        val channel = _state.value.channel ?: return
+        retries = 0
+        retryJob?.cancel()
+        watchdog?.cancel()
+        _state.update { it.copy(streamIndex = index, error = null, buffering = true, nowPlaying = null, quality = null) }
+        player.setMediaSource(streams.create(channel, channel.streams[index]))
+        player.prepare()
+        player.playWhenReady = true
+        flashInfo()
+        if (channel.streams.size > 1) {
+            // A source that never starts (stalled CDN, silent geo-block) counts as failed too.
+            watchdog = viewModelScope.launch {
+                delay(STALL_TIMEOUT_MS)
+                if (player.playbackState != Player.STATE_READY && !tryNextStream()) {
+                    _state.update { it.copy(buffering = false, error = "None of this channel's streams are responding.") }
+                }
+            }
+        }
+    }
+
+    private fun tryNextStream(): Boolean {
+        val s = _state.value
+        val channel = s.channel ?: return false
+        val failed = s.failedStreams + s.streamIndex
+        val next = (1 until channel.streams.size)
+            .map { (s.streamIndex + it) % channel.streams.size }
+            .firstOrNull { it !in failed } ?: return false
+        _state.update { it.copy(failedStreams = failed) }
+        if (workingStream[channel.id] == s.streamIndex) workingStream.remove(channel.id)
+        toast("Stream ${s.streamIndex + 1} unavailable – switching to stream ${next + 1}")
+        playStream(next)
+        return true
+    }
+
+    /** Manual choice from the hold-OK stream picker. */
+    fun chooseStream(index: Int) {
+        val channel = _state.value.channel ?: return
+        _state.update { it.copy(showStreams = false, failedStreams = it.failedStreams - index) }
+        if (index != _state.value.streamIndex || _state.value.error != null) {
+            workingStream[channel.id] = index
+            playStream(index)
+        }
+    }
+
+    fun setStreamsVisible(visible: Boolean) {
+        val channel = _state.value.channel ?: return
+        if (visible && channel.streams.size < 2) {
+            toast("${channel.name} has only one stream"); return
+        }
+        _state.update { it.copy(showStreams = visible, showList = false) }
+    }
+
+    /** Short press of OK. */
+    fun onOk() {
+        if (_state.value.error != null) retry() else setListVisible(true)
+    }
+
+    fun select(channel: Channel) {
+        _state.update { it.copy(showList = false) }
+        if (channel.id != _state.value.channel?.id) play(channel) else flashInfo()
+    }
+
+    fun zap(step: Int) {
+        val s = _state.value
+        val list = s.channels.ifEmpty { return }
+        val idx = list.indexOfFirst { it.id == s.channel?.id }.coerceAtLeast(0)
+        play(list[Math.floorMod(idx + step, list.size)])
+    }
+
+    fun retry() {
+        val channel = _state.value.channel ?: return
+        _state.update { it.copy(failedStreams = emptySet()) }
+        playStream(_state.value.streamIndex.coerceIn(0, channel.streams.lastIndex))
+    }
+
+    fun toggleFavorite() {
+        val id = _state.value.channel?.id ?: return
+        val adding = id !in favorites.value
+        viewModelScope.launch { app.settings.toggleFavorite(id) }
+        toast(if (adding) "Added to favourites" else "Removed from favourites")
+        flashInfo()
+    }
+
+    /** One-touch record: the programme on now, or the next hour without guide data. */
+    fun record() {
+        val ch = _state.value.channel ?: return
+        if (ch.kind != MediaKind.TV) return
+        if (!ch.canRecord) { toast("This channel can't be recorded (encrypted stream)"); return }
+        val active = app.dvr.activeOn(ch.id)
+        viewModelScope.launch {
+            if (active != null) {
+                app.dvr.cancel(active.id); toast("Recording stopped")
+            } else {
+                val rec = app.dvr.recordNow(ch, epg.value.at(ch.tvgId, System.currentTimeMillis()))
+                toast(rec?.let { "Recording \"${it.title}\" until ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(it.endMs)}" } ?: "Can't record this channel")
+            }
+        }
+        flashInfo()
+    }
+
+    fun togglePause() {
+        player.playWhenReady = !player.playWhenReady
+        _state.update { it.copy(paused = !player.playWhenReady) }
+        flashInfo()
+    }
+
+    fun seekBy(ms: Long) {
+        if (_state.value.channel?.kind != MediaKind.TV) return
+        val target = (player.currentPosition + ms).coerceIn(0, (player.duration.takeIf { it != C.TIME_UNSET } ?: 0L))
+        player.seekTo(target)
+        flashInfo()
+    }
+
+    fun goLive() {
+        player.seekToDefaultPosition()
+        player.playWhenReady = true
+        flashInfo()
+    }
+
+    private fun toast(text: String) {
+        messageJob?.cancel()
+        _state.update { it.copy(message = text) }
+        messageJob = viewModelScope.launch { delay(3_000); _state.update { it.copy(message = null) } }
+    }
+
+    fun setListVisible(visible: Boolean) = _state.update { it.copy(showList = visible, showInfo = if (visible) false else it.showInfo) }
+
+    fun flashInfo() {
+        infoJob?.cancel()
+        _state.update { it.copy(showInfo = true) }
+        infoJob = viewModelScope.launch {
+            delay(INFO_TIMEOUT_MS)
+            // Radio keeps its now-playing card on screen.
+            if (_state.value.channel?.kind == MediaKind.TV) _state.update { it.copy(showInfo = false) }
+        }
+    }
+
+    /** Handles remote keys while the channel list is closed. Returns true when consumed. */
+    fun handleGlobalKey(keyCode: Int): Boolean {
+        val s = _state.value
+        when (keyCode) {
+            KeyEvent.KEYCODE_CHANNEL_UP -> { zap(+1); return true }
+            KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(-1); return true }
+            KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> { setListVisible(!s.showList); return true }
+            KeyEvent.KEYCODE_PROG_YELLOW, KeyEvent.KEYCODE_BOOKMARK -> { toggleFavorite(); return true }
+            KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_PROG_RED -> { record(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> { togglePause(); return true }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (player.playWhenReady) togglePause(); return true }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!player.playWhenReady) togglePause(); return true }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-10_000); return true }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(30_000); return true }
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_PROG_GREEN -> { goLive(); return true }
+            KeyEvent.KEYCODE_LAST_CHANNEL, KeyEvent.KEYCODE_PROG_BLUE -> { previousChannel?.let(::play); return true }
+        }
+        if (s.showList || s.showStreams) return false
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> zap(+1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> zap(-1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (s.paused) seekBy(-10_000) else flashInfo()
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (s.paused) seekBy(10_000) else flashInfo()
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> typeDigit(keyCode - KeyEvent.KEYCODE_0)
+            else -> return false
+        }
+        return true
+    }
+
+    private fun typeDigit(d: Int) {
+        val digits = (_state.value.digits + d).takeLast(4)
+        _state.update { it.copy(digits = digits) }
+        digitJob?.cancel()
+        digitJob = viewModelScope.launch {
+            delay(DIGIT_TIMEOUT_MS)
+            val n = digits.toIntOrNull()
+            _state.update { it.copy(digits = "") }
+            _state.value.channels.firstOrNull { it.number == n }?.let(::play)
+        }
+    }
+
+    fun onForeground() {
+        if (player.playbackState == Player.STATE_IDLE && _state.value.channel != null) player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun onBackground() {
+        // Live streams: stop rather than pause so we rejoin the live edge on return.
+        player.stop()
+    }
+
+    private fun updateQuality() {
+        val format = player.videoFormat
+        val q = if (format == null || format.height <= 0) null else buildString {
+            append(
+                when {
+                    format.height >= 2000 -> "4K"
+                    format.height >= 1000 -> "Full HD"
+                    format.height >= 700 -> "HD"
+                    else -> "SD"
+                },
+            )
+            when (format.colorInfo?.colorTransfer) {
+                C.COLOR_TRANSFER_ST2084 -> append(" · HDR10")
+                C.COLOR_TRANSFER_HLG -> append(" · HLG")
+            }
+            if (format.frameRate > 0) append(" · ${format.frameRate.toInt()} fps")
+        }
+        _state.update { it.copy(quality = q) }
+    }
+
+    private fun describe(e: PlaybackException): String = when (e.errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Could not reach the station. Check your connection."
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The station is offline or geo-blocked right now."
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "This stream format is not supported."
+        in 6000..6999 -> "This stream is protected and cannot be played."
+        else -> "Playback failed (${e.errorCodeName})."
+    }
+
+    override fun onCleared() {
+        session.release()
+        player.release()
+    }
+
+    private companion object {
+        const val INFO_TIMEOUT_MS = 4_000L
+        const val DIGIT_TIMEOUT_MS = 1_500L
+        const val MAX_AUTO_RETRIES = 2
+        const val STALL_TIMEOUT_MS = 20_000L
+
+        /** Last source that worked per channel, so zapping back starts on a good stream. */
+        val workingStream = HashMap<String, Int>()
+    }
+}

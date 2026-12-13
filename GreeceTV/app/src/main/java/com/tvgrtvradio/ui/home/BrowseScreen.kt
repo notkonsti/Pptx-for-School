@@ -1,0 +1,141 @@
+package com.tvgrtvradio.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import com.tvgrtvradio.data.Channel
+import com.tvgrtvradio.data.ChannelGroup
+import com.tvgrtvradio.data.LoadState
+import com.tvgrtvradio.data.MediaKind
+import com.tvgrtvradio.data.grouped
+import com.tvgrtvradio.dvr.RecStatus
+import com.tvgrtvradio.epg.Programme
+import com.tvgrtvradio.ui.components.ChannelCard
+import com.tvgrtvradio.ui.components.ChannelLogo
+import com.tvgrtvradio.ui.components.Chip
+import com.tvgrtvradio.ui.components.NowNext
+import com.tvgrtvradio.ui.theme.Palette
+
+@Composable
+fun BrowseScreen(kind: MediaKind, vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Channel, Programme) -> Unit) {
+    val load by (if (kind == MediaKind.TV) vm.tv else vm.radio).collectAsState()
+    when (val s = load) {
+        LoadState.Loading -> Centered { Text("Loading channels…", color = Palette.TextDim) }
+        is LoadState.Failed -> Centered {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Couldn't load the channel list", style = MaterialTheme.typography.titleLarge)
+                Text(s.message, color = Palette.TextDim)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { vm.refresh() }) { Text("Try again") }
+            }
+        }
+        is LoadState.Ready -> BrowseContent(kind, s.channels, vm, onPlay)
+    }
+}
+
+@Composable
+private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeViewModel, onPlay: (Channel) -> Unit) {
+    val settings by vm.settings.collectAsState()
+    val epg by vm.epg.collectAsState()
+    val clock by vm.clock.collectAsState()
+    val dvr by vm.dvr.collectAsState()
+    var focused by remember { mutableStateOf<Channel?>(null) }
+
+    val byId = remember(channels) { channels.associateBy { it.id } }
+    val rows: List<ChannelGroup> = remember(channels, settings.recents, settings.favorites) {
+        buildList {
+            settings.recents.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { add(ChannelGroup("Continue watching", it)) }
+            channels.filter { it.id in settings.favorites }.takeIf { it.isNotEmpty() }?.let { add(ChannelGroup("Favourites", it)) }
+            addAll(channels.grouped())
+        }
+    }
+    val recordingIds = dvr.recordings.filter { it.status == RecStatus.RECORDING }.map { it.channelId }.toSet()
+
+    Column(Modifier.fillMaxSize()) {
+        Hero(focused ?: rows.firstOrNull()?.channels?.firstOrNull(), epg, clock)
+        LazyColumn(
+            contentPadding = PaddingValues(bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            items(rows, key = { it.title }) { row ->
+                Column {
+                    Text(
+                        row.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(start = 48.dp, bottom = 12.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        items(row.channels, key = { row.title + it.id }) { ch ->
+                            val now = epg.at(ch.tvgId, clock)
+                            ChannelCard(
+                                channel = ch,
+                                favorite = ch.id in settings.favorites,
+                                recording = ch.id in recordingIds,
+                                nowTitle = now?.title,
+                                progress = now?.progress(clock),
+                                onClick = { onPlay(ch) },
+                                onLongClick = { vm.toggleFavorite(ch.id) },
+                                onFocused = { focused = ch },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hero(channel: Channel?, epg: com.tvgrtvradio.epg.EpgData, clock: Long) {
+    Row(
+        Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 48.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (channel == null) return@Row
+        ChannelLogo(channel.logo, channel.name, Modifier.size(width = 252.dp, height = 142.dp), padding = 22.dp)
+        Spacer(Modifier.size(32.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(channel.name, style = MaterialTheme.typography.displaySmall)
+                Chip(channel.number.toString().padStart(3, '0'))
+            }
+            Text(listOfNotNull(channel.group, channel.genre).joinToString(" · "), color = Palette.TextDim)
+            if (channel.kind == MediaKind.TV) {
+                NowNext(epg.at(channel.tvgId, clock), epg.next(channel.tvgId, clock), clock)
+            } else {
+                Text("Press OK to listen · hold OK to add to favourites", style = MaterialTheme.typography.bodySmall, color = Palette.TextFaint)
+            }
+        }
+    }
+}
+
+@Composable
+fun Centered(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize().background(Palette.Background.copy(alpha = 0f)), contentAlignment = Alignment.Center) { content() }
