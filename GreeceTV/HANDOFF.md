@@ -23,3 +23,9 @@
    oder falsch signalisierte Sender. Umsetzung: in `PlayerScreen.kt` Standard-Bildformat auf 16:9
    (PlayerView `RESIZE_MODE_FILL` auf 16:9-Fläche); in den Einstellungen „Bildformat“ als neue
    Standardoption „16:9“ (Einpassen/Zoomen bleiben wählbar). Testen mit einem 4:3-Sender.
+5. **Reihenfolge der Gruppen** (Live-TV, Senderliste, TV-Programm-Filter „Alle“):
+   1. ΠΑΝΕΛΛΑΔΙΚΑ, 2. ΠΕΡΙΦΕΡΕΙΑΚΑ, 3. ΔΙΑΔΙΚΤΥΑΚΑ, 4. ΤΑΙΝΙΕΣ, danach alle übrigen Gruppen
+   in Playlist-Reihenfolge. (Aktuell ist nur ΠΑΝΕΛΛΑΔΙΚΑ vorgezogen: `ui/home/BrowseScreen.kt`.)
+   Sendernummern entsprechend neu vergeben (in `M3uParser.parse` nach Gruppen-Rang sortieren).
+6. **Gruppe „ΤΗΛΕΟΠΤΙΚΑ ΠΡΟΓΡΑΜΜΑΤΑ“ komplett entfernen** (7 Einträge: Programm-Webseiten wie
+   cosmotetv.gr, epg.nova.gr, program.ert.gr, athinorama.gr …). Im Parser beim Einlesen überspringen.
