@@ -29,3 +29,11 @@
    Sendernummern entsprechend neu vergeben (in `M3uParser.parse` nach Gruppen-Rang sortieren).
 6. **Gruppe „ΤΗΛΕΟΠΤΙΚΑ ΠΡΟΓΡΑΜΜΑΤΑ“ komplett entfernen** (7 Einträge: Programm-Webseiten wie
    cosmotetv.gr, epg.nova.gr, program.ert.gr, athinorama.gr …). Im Parser beim Einlesen überspringen.
+7. **„Keine Internetrechte“-Tafel** (z. B. STAR: „Το Live Streaming θα ξεκινήσει στην επόμενη εκπομπή
+   με δικαιώματα διαδικτυακής μετάδοσης“). Wunsch des Nutzers war, dann den Stream zu wechseln.
+   Abgesprochen: KEIN automatisches Umgehen der Senderechte über inoffizielle Relays.
+   Stattdessen: Tafel erkennen (Standbild > ~20 s + On-Device-Texterkennung, ML Kit, Schlüsselwörter
+   „δικαιώματα διαδικτυακής μετάδοσης“, „Live Streaming θα ξεκινήσει“), Hinweis anzeigen
+   („Diese Sendung darf nicht im Internet gezeigt werden – nächste Sendung um HH:MM“ aus dem EPG),
+   optional Angebot „Zu anderem Sender wechseln“. Echte Ausfälle (schwarz/eingefroren/Fehler)
+   wechseln wie bisher automatisch den Stream.
