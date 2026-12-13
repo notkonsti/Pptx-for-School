@@ -37,3 +37,10 @@
    („Diese Sendung darf nicht im Internet gezeigt werden – nächste Sendung um HH:MM“ aus dem EPG),
    optional Angebot „Zu anderem Sender wechseln“. Echte Ausfälle (schwarz/eingefroren/Fehler)
    wechseln wie bisher automatisch den Stream.
+8. **Live-TV-Startseite als vertikale Liste** (Foto vom Nutzer: aktuell horizontale Karten-Reihen).
+   Neu: links schmale Gruppen-Spalte (ΠΑΝΕΛΛΑΔΙΚΑ, ΠΕΡΙΦΕΡΕΙΑΚΑ, …, Favoriten, Weiterschauen),
+   rechts vertikale Senderliste: Nummer · Logo · Name · JETZT-Sendung mit Fortschrittsbalken ·
+   DANACH-Zeile (wie die Senderliste der alten App / GreekTV-App). Oben bleibt der Hero mit dem
+   fokussierten Sender. OK = abspielen, OK halten = Favorit. Gleiches Layout für Radio
+   (ohne EPG, mit Genre). Datei: `ui/home/BrowseScreen.kt`.
+   Hinweis: Auf dem TV des Nutzers läuft noch 4.2.2 (Weiterschauen steht oben) → 4.2.3+/neu installieren.
