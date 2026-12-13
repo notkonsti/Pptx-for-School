@@ -190,7 +190,7 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
             exit = slideOutHorizontally { it } + fadeOut(),
             modifier = Modifier.align(Alignment.CenterEnd),
         ) {
-            if (channel != null) StreamPicker(channel, s.streamIndex, s.failedStreams, vm::chooseStream)
+            if (channel != null) StreamPicker(channel, s.streamIndex, s.failedStreams, vm::qualityLabel, vm::chooseStream)
         }
     }
 }
@@ -235,7 +235,13 @@ private fun InfoBanner(channel: Channel, s: PlayerUiState, favorite: Boolean, re
 }
 
 @Composable
-private fun StreamPicker(channel: Channel, current: Int, failed: Set<Int>, onChoose: (Int) -> Unit) {
+private fun StreamPicker(
+    channel: Channel,
+    current: Int,
+    failed: Set<Int>,
+    qualityOf: (com.tvgrtvradio.data.StreamSpec) -> String?,
+    onChoose: (Int) -> Unit,
+) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(50); runCatching { focus.requestFocus() } }
     Column(
@@ -263,7 +269,7 @@ private fun StreamPicker(channel: Channel, current: Int, failed: Set<Int>, onCho
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.stream_n, i + 1), style = MaterialTheme.typography.titleSmall)
-                        Text("${spec.kindLabel} · ${spec.host}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(qualityOf(spec), spec.kindLabel, spec.host).joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     when {
                         i == current -> Chip(stringResource(R.string.chip_playing), color = Palette.Live)

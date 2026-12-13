@@ -44,6 +44,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             tv.await(); guide.await()
             app.dvr.applySeriesRules(app.playlists.channels(MediaKind.TV), app.epg.data.value)
             app.dvr.reconcile()
+            // Rank every channel's streams in the background so each channel starts on its best one.
+            app.quality.probeAll(app.playlists.channels(MediaKind.TV))
         }
     }
 

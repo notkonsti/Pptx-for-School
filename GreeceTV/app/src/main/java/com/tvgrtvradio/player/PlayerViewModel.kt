@@ -73,6 +73,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             /* handleAudioFocus = */ true,
         )
         .setHandleAudioBecomingNoisy(true)
+        // Start at the top variant; ABR steps down only if the connection can't keep up.
+        .setBandwidthMeter(
+            androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.Builder(application)
+                .setInitialBitrateEstimate(40_000_000L)
+                .build(),
+        )
         .setLoadControl(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
@@ -119,7 +125,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 if (playbackState == Player.STATE_READY) {
                     retries = 0
                     watchdog?.cancel()
-                    _state.value.channel?.let { workingStream[it.id] = _state.value.streamIndex }
+                    learnQuality()
                 }
             }
 
@@ -151,7 +157,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _state.update { it.copy(paused = !player.playWhenReady) }
             }
 
-            override fun onVideoSizeChanged(videoSize: VideoSize) = updateQuality()
+            override fun onVideoSizeChanged(videoSize: VideoSize) { updateQuality(); learnQuality() }
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) = updateQuality()
         })
     }
@@ -184,13 +190,40 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private var playJob: Job? = null
+
+    /** Starts a channel with its best stream: highest resolution, then frame rate, then bitrate. */
     private fun play(channel: Channel) {
         _state.value.channel?.takeIf { it.id != channel.id }?.let { previousChannel = it }
-        val start = (workingStream[channel.id] ?: 0).coerceIn(0, channel.streams.lastIndex)
-        _state.update { it.copy(channel = channel, failedStreams = emptySet(), showStreams = false) }
-        playStream(start)
+        playJob?.cancel()
+        resolveJob?.cancel()
+        watchdog?.cancel()
+        player.stop()
+        _state.update {
+            it.copy(channel = channel, failedStreams = emptySet(), showStreams = false, streamIndex = 0,
+                buffering = true, error = null, web = null, nowPlaying = null, quality = null)
+        }
+        flashInfo()
+        playJob = viewModelScope.launch {
+            if (channel.streams.size > 1) app.quality.probe(channel)
+            val ranked = app.quality.rank(channel)
+            if (_state.value.channel?.id != channel.id) return@launch
+            _state.update { it.copy(channel = ranked) }
+            playStream(0)
+        }
         viewModelScope.launch { app.settings.markWatched(channel.id) }
     }
+
+    /** Remembers what the current stream really delivers, so the ranking improves over time. */
+    private fun learnQuality() {
+        val s = _state.value
+        val spec = s.channel?.streams?.getOrNull(s.streamIndex) ?: return
+        val f = player.videoFormat ?: return
+        if (f.height <= 0) return
+        app.quality.learn(spec, f.height, f.frameRate, f.bitrate.toLong().coerceAtLeast(0))
+    }
+
+    fun qualityLabel(spec: com.tvgrtvradio.data.StreamSpec): String? = app.quality.get(spec)?.label
 
     /** Plays one specific source of the current channel. */
     private fun playStream(index: Int) {
@@ -319,7 +352,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             .map { (s.streamIndex + it) % channel.streams.size }
             .firstOrNull { it !in failed } ?: return false
         _state.update { it.copy(failedStreams = failed) }
-        if (workingStream[channel.id] == s.streamIndex) workingStream.remove(channel.id)
+        channel.streams.getOrNull(s.streamIndex)?.let(app.quality::markFailed)
         toast(str(R.string.toast_stream_switch, s.streamIndex + 1, next + 1))
         playStream(next)
         return true
@@ -330,7 +363,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val channel = _state.value.channel ?: return
         _state.update { it.copy(showStreams = false, failedStreams = it.failedStreams - index) }
         if (index != _state.value.streamIndex || _state.value.error != null) {
-            workingStream[channel.id] = index
             playStream(index)
         }
     }
@@ -485,6 +517,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onBackground() {
+        viewModelScope.launch { app.quality.saveIfDirty() }
         // Live streams: stop rather than pause so we rejoin the live edge on return.
         player.stop()
         if (_state.value.web != null) { watchdog?.cancel(); _state.update { it.copy(web = null) } }
@@ -530,7 +563,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         const val MAX_AUTO_RETRIES = 2
         const val SNIFF_TIMEOUT_MS = 15_000L
 
-        /** Last source that worked per channel, so zapping back starts on a good stream. */
-        val workingStream = HashMap<String, Int>()
+
     }
 }

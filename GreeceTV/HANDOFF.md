@@ -1,0 +1,18 @@
+# Zwischenstand (Übergabe)
+
+## Erledigt (alles auf Branch `claude/practical-knuth-qoj32h`)
+- App 4.x: Kotlin/Compose for TV, EPG-Grid, DVR, Deutsch/Griechisch, Einstellungen
+- Paket `com.greecetv.tvradio` (installiert neben der alten Play-Store-App)
+- Streams pro Sender zusammengeführt (tvg-name), VIP (`sec:`), Web-/YouTube-Quellen
+- Hold-OK-Stream-Menü bleibt offen (4.2.2), ΠΑΝΕΛΛΑΔΙΚΑ-Reihe zuerst (4.2.3)
+- NEU (4.3.0, Code fertig + getestet): Streams nach Qualität sortiert
+  (Auflösung → fps → Bitrate), Player startet in der höchsten Variante,
+  Stream-Menü zeigt die Qualität. Datei: `app/src/main/java/com/tvgrtvradio/data/StreamQuality.kt`
+
+## Nächster Schritt
+1. Release 4.3.0 bauen und schicken: `./gradlew assembleRelease` → `dist/GreeceTV-4.3.0.apk`
+   (benötigt lokale Dateien `keystore.properties`, `keystore/`, `secrets.properties` – der Nutzer hat sie)
+2. Vom Nutzer hochgeladene Greek-TV-APK `GreektvForMyApp.apk` (Uploads, nicht im Git) im Emulator
+   starten, Sender (v. a. **Orestiada TV**) öffnen, Stream-Adressen aus dem Log lesen und fehlende
+   Sender/Streams in die App aufnehmen (eigene Playlist-Ergänzung), dann Build schicken.
+   Falls die Datei weg ist: Nutzer bitten, sie erneut hochzuladen.
