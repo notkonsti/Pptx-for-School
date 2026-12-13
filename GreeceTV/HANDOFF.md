@@ -66,3 +66,14 @@
 - 43 aktuelle, transparente Senderlogos von den offiziellen Webseiten (`assets/logos`, index.json,
   dunkle Logos mit „#dark“ → helle Kachel). 7 falsche Treffer verworfen. Wikimedia war per Rate-Limit
   gesperrt; restliche Sender behalten ihr Playlist-Logo. Werkzeuge: `branding/fetch.py`, `render_find.js`, `process.py`.
+
+## Stand 4.6.0 – Logos für alle TV-Sender
+- 245 TV-Logos in `assets/logos` (WebP mit Transparenz, 4 MB) + `index.json` {f, bg, tint, dark}.
+  Quelle: offizielles Webseiten-Logo (41) / ΒΟΥΛΗ-TV-Logo vom offiziellen YouTube-Kanal „Hellenic
+  Parliament TV“ (hellenicparliament.gr blockiert) / sonst bisheriges Playlist-Logo, freigestellt.
+- Einfarbige Hintergründe (schwarz, weiß, farbig) entfernt, inkl. Buchstaben-Löcher bei Schwarz/Weiß.
+- Kachelfarbe = Hauptfarbe (alter Logo-Hintergrund → theme-color der Seite → Logofarbe), nur wenn lesbar;
+  einfarbige Logos in Hauptfarbe werden weiß. Manuelle Korrekturen in `branding/build.py` (OVR).
+- HIGH TV, AIGAIO, Αλήθεια, Επιλογές: alte Logos (Nutzerwunsch), nur freigestellt.
+- Vouli.tv (ΔΙΑΔΙΚΤΥΑΚΑ-ΚΥΠΡΟΣ) ist der zyprische Politiksender, NICHT das Parlament – eigenes Logo behalten.
+- Nicht auf Gerät getestet (Limrun-Guthaben aufgebraucht); kompiliert, Vorschau in `branding/logos-review/`.

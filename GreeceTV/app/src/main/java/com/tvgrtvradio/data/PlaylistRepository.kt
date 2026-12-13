@@ -82,19 +82,25 @@ class PlaylistRepository(
      * Current, transparent logos shipped with the app (assets/logos, taken from each channel's
      * official website) replace the playlist logos. Dark logos are marked with "#dark".
      */
-    private val logoIndex: Map<String, Pair<String, Boolean>> by lazy {
+    private val logoIndex: Map<String, String> by lazy {
         runCatching {
             val o = org.json.JSONObject(context.assets.open("logos/index.json").bufferedReader().use { it.readText() })
             o.keys().asSequence().associateWith { k ->
                 val v = o.getJSONObject(k)
-                v.getString("f") to v.optBoolean("dark")
+                // Style travels with the URL: #bg=RRGGBB (brand tile), ;w (white logo), ;dark (light tile)
+                val style = buildList {
+                    if (!v.isNull("bg")) add("bg=" + v.getString("bg").removePrefix("#"))
+                    if (!v.isNull("tint")) add("w")
+                    if (v.optBoolean("dark")) add("dark")
+                }
+                "file:///android_asset/logos/${v.getString("f")}" + if (style.isEmpty()) "" else "#" + style.joinToString(";")
             }
         }.getOrDefault(emptyMap())
     }
 
     private fun withLogos(channels: List<Channel>): List<Channel> = channels.map { ch ->
         val hit = logoIndex[(ch.group.trim() + "|" + ch.name.trim()).lowercase()] ?: return@map ch
-        ch.copy(logo = "file:///android_asset/logos/${hit.first}" + if (hit.second) DARK_LOGO else "")
+        ch.copy(logo = hit)
     }
 
     /** Channels shipped with the app (assets/extra_tv.m3u) are added to the downloaded playlist. */
@@ -107,8 +113,6 @@ class PlaylistRepository(
     private fun cacheFile(kind: MediaKind) = File(context.filesDir, "playlist_${kind.name.lowercase()}.m3u")
 
     companion object {
-        /** Marker on a logo URL: the logo is dark and needs a light tile behind it. */
-        const val DARK_LOGO = "#dark"
         const val DEFAULT_TV_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/refs/heads/main/tst/gv2"
         const val DEFAULT_RADIO_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/refs/heads/main/grra.txt"
     }
