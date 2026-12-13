@@ -34,6 +34,7 @@ class GreeceTvApp : Application(), SingletonImageLoader.Factory {
     val vip: com.tvgrtvradio.data.VipResolver by lazy { com.tvgrtvradio.data.VipResolver(this, httpClient) }
     val quality: com.tvgrtvradio.data.StreamQuality by lazy { com.tvgrtvradio.data.StreamQuality(this, httpClient, vip) }
     val epg: EpgRepository by lazy { EpgRepository(this, httpClient, settings) }
+    val vod: com.tvgrtvradio.vod.VodRepository by lazy { com.tvgrtvradio.vod.VodRepository(httpClient) }
     val dvr: DvrManager by lazy { DvrManager(this, DvrStore(this), settings) }
 
     override fun onCreate() {

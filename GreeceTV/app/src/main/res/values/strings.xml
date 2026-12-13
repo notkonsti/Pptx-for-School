@@ -163,4 +163,17 @@
     <string name="slate_next">Nächste Sendung: %1$s um %2$s</string>
     <string name="slate_hint">▲▼ anderer Sender</string>
     <string name="err_no_stream">Für diesen Sender ist noch kein Stream eingetragen.</string>
+    <string name="tab_vod">Ταινίες &amp; Σειρές</string>
+    <string name="vod_loading">Wird geladen …</string>
+    <string name="vod_empty">Gerade nichts verfügbar. Später erneut versuchen.</string>
+    <string name="vod_latest">Neueste Folgen</string>
+    <string name="vod_section_web">Sendungen von der %1$s-Webseite</string>
+    <string name="vod_section_youtube">Offizieller YouTube-Kanal von %1$s</string>
+    <string name="vod_newest">Neueste Videos</string>
+    <string name="vod_back_hint">Zurück-Taste: Übersicht · OK: abspielen · ⏭ / CH+: nächste Folge</string>
+    <string name="vod_no_episodes">Keine Folgen gefunden.</string>
+    <string name="vod_geo_blocked">Diese Folge bietet der Sender nur in Griechenland an.</string>
+    <string name="vod_not_found">Auf der Seite des Senders wurde kein Video gefunden.</string>
+    <string name="vod_play_failed">Das Video kann gerade nicht abgespielt werden.</string>
+    <string name="vod_yt_blocked">Der Kanal erlaubt dieses Video nicht in anderen Playern.</string>
 </resources>

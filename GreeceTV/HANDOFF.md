@@ -86,3 +86,13 @@
 - „Ταινίες και Σειρές“ aus dem Plugin NICHT gebaut: Quelle greek-movies.com + resolveurl (Datei-Hoster,
   i. d. R. ohne Rechte). Alternative angeboten: offizielle Gratis-Mediatheken (ERTflix, Sender-Webseiten/YouTube).
 - Nicht auf Gerät getestet (Limrun-Guthaben leer); kompiliert.
+
+## 4.8.0 – Ταινίες & Σειρές (legal on-demand)
+
+New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, VodRepository.kt, VodPlayerActivity.kt) and `ui/vod/VodScreen.kt`.
+
+- Providers: ΕΡΤ, ANT1, MEGA, ALPHA, STAR, ΣΚΑΪ. Each has "Sendungen von der Webseite" (scraped from the broadcaster's free pages) and the official YouTube channel (playlists = shows, uploads = "Neueste Videos").
+- Web streams are the plain HLS/MP4 files the sites' own players use (checked 13.12.2026): SKAI `media_item_file` → videostream.skai.gr …/playlist.m3u8; STAR `ConfigUrl` (deliver2.siliconweb.com/kwik/star.m3u8?key=); Alpha mp4 (alphavod.siliconweb.com); MEGA m3u8 (msvdn.net); ANT1 `templates/data/PlayerDataGraphQL_v2?cid=` (outside Greece returns noGR.mp4 → shown as "nur in Griechenland").
+- ERTflix: not scraped (its OpenTV API refused the anonymous token from the build server's US IP, and it uses Shaka/DRM). ERT comes from its official YouTube channel @ert (linked from ert.gr).
+- Player: own activity, no browser. ExoPlayer for web streams (◀ ▶ seek 10/30 s, resume position); YouTube via the official IFrame API (OK pause, ◀ ▶ seek, position overlay); ⏭/CH+ next episode, auto-next at the end.
+- Not device-tested (no emulator credits). Scraper rules verified with scratch scripts against the live sites.

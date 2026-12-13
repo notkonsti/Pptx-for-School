@@ -30,6 +30,7 @@ class MainActivity : ComponentActivity() {
                     vm = viewModel,
                     onPlay = { startActivity(PlayerActivity.intent(this, it.id)) },
                     onPlayFile = { startActivity(RecordingPlayerActivity.intent(this, it)) },
+                    onPlayVod = { list, i -> startActivity(com.tvgrtvradio.vod.VodPlayerActivity.intent(this, list, i)) },
                 )
             }
         }

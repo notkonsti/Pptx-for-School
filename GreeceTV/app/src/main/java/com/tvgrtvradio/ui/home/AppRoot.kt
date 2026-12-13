@@ -44,6 +44,7 @@ import com.tvgrtvradio.ui.theme.Palette
 
 private enum class Tab(val title: Int, val icon: Int) {
     LIVE(R.string.tab_live, R.drawable.ic_tv),
+    VOD(R.string.tab_vod, R.drawable.ic_movie),
     GUIDE(R.string.tab_guide, R.drawable.ic_guide),
     RADIO(R.string.tab_radio, R.drawable.ic_radio),
     RECORDINGS(R.string.tab_recordings, R.drawable.ic_record),
@@ -52,7 +53,12 @@ private enum class Tab(val title: Int, val icon: Int) {
 }
 
 @Composable
-fun AppRoot(vm: HomeViewModel, onPlay: (Channel) -> Unit, onPlayFile: (String) -> Unit) {
+fun AppRoot(
+    vm: HomeViewModel,
+    onPlay: (Channel) -> Unit,
+    onPlayFile: (String) -> Unit,
+    onPlayVod: (List<com.tvgrtvradio.vod.VodEpisode>, Int) -> Unit,
+) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf<Pair<Channel, Programme>?>(null) }
     val openProgramme: (Channel, Programme) -> Unit = { c, p -> sheet = c to p }
@@ -87,6 +93,7 @@ fun AppRoot(vm: HomeViewModel, onPlay: (Channel) -> Unit, onPlayFile: (String) -
         Box(Modifier.fillMaxSize()) {
             when (Tab.entries[tab]) {
                 Tab.LIVE -> BrowseScreen(MediaKind.TV, vm, onPlay, openProgramme)
+                Tab.VOD -> com.tvgrtvradio.ui.vod.VodScreen(onPlayVod)
                 Tab.GUIDE -> GuideScreen(vm, onPlay, openProgramme)
                 Tab.RADIO -> BrowseScreen(MediaKind.RADIO, vm, onPlay, openProgramme)
                 Tab.RECORDINGS -> RecordingsScreen(vm, onPlayFile)

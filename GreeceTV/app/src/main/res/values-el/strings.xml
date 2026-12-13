@@ -161,4 +161,17 @@
     <string name="slate_next">Επόμενη εκπομπή: %1$s στις %2$s</string>
     <string name="slate_hint">▲▼ άλλο κανάλι</string>
     <string name="err_no_stream">Δεν έχει καταχωριστεί ακόμη ροή για αυτό το κανάλι.</string>
+    <string name="tab_vod">Ταινίες &amp; Σειρές</string>
+    <string name="vod_loading">Φόρτωση …</string>
+    <string name="vod_empty">Δεν υπάρχει περιεχόμενο αυτή τη στιγμή. Δοκιμάστε αργότερα.</string>
+    <string name="vod_latest">Νέα επεισόδια</string>
+    <string name="vod_section_web">Εκπομπές από το site του %1$s</string>
+    <string name="vod_section_youtube">Επίσημο κανάλι YouTube του %1$s</string>
+    <string name="vod_newest">Νέα βίντεο</string>
+    <string name="vod_back_hint">Πίσω: επιστροφή · OK: αναπαραγωγή · ⏭ / CH+: επόμενο επεισόδιο</string>
+    <string name="vod_no_episodes">Δεν βρέθηκαν επεισόδια.</string>
+    <string name="vod_geo_blocked">Ο σταθμός διαθέτει αυτό το επεισόδιο μόνο στην Ελλάδα.</string>
+    <string name="vod_not_found">Δεν βρέθηκε βίντεο στη σελίδα του σταθμού.</string>
+    <string name="vod_play_failed">Το βίντεο δεν μπορεί να αναπαραχθεί αυτή τη στιγμή.</string>
+    <string name="vod_yt_blocked">Το κανάλι δεν επιτρέπει αυτό το βίντεο σε άλλους player.</string>
 </resources>
