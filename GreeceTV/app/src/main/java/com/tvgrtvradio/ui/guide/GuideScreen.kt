@@ -23,7 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +70,9 @@ private val CHANNEL_COL = 236.dp
 private const val SLOT_MS = 30 * 60_000L
 private const val GAP_CHUNK_MS = 60 * 60_000L
 private const val MAX_AHEAD_MS = 5 * 24 * 60 * 60_000L
+private const val HOUR_MS = 60 * 60_000L
+private const val RENDER_BEHIND_H = 3
+private const val RENDER_AHEAD_H = 8
 
 private enum class Filter(val label: Int) { GUIDE(R.string.filter_listings), FAVOURITES(R.string.filter_favorites), ALL(R.string.filter_all) }
 
@@ -82,7 +88,8 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
     val settings by vm.settings.collectAsState()
     val dvr by vm.dvr.collectAsState()
     var filter by rememberSaveable { mutableStateOf(Filter.GUIDE) }
-    var focus by remember { mutableStateOf<Pair<Channel, Cell>?>(null) }
+    // Read only inside InfoPanel, so moving the focus doesn't recompose the whole grid.
+    val focus = remember { mutableStateOf<Pair<Channel, Cell>?>(null) }
 
     val all = (load as? LoadState.Ready)?.channels
     if (all == null) { Centered { Text(stringResource(R.string.loading_channels), color = Palette.TextDim) }; return }
@@ -109,8 +116,17 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
         val px = with(density) { (DP_PER_MIN * ((System.currentTimeMillis() - windowStart - 15 * 60_000L).coerceAtLeast(0) / 60_000f)).toPx() }
         scroll.scrollTo(px.toInt())
     }
-    val booked = dvr.recordings.filter { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING }
-        .mapNotNull { it.programmeId }.toSet()
+    val booked = remember(dvr) {
+        dvr.recordings.filter { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING }
+            .mapNotNull { it.programmeId }.toSet()
+    }
+
+    // Horizontal virtualisation: only cells near the visible hours are composed.
+    // The bucket changes once per scrolled hour, not on every pixel.
+    val pxPerHour = with(density) { (DP_PER_MIN * 60f).toPx() }
+    val hourBucket by remember(pxPerHour) { derivedStateOf { (scroll.value / pxPerHour).toInt() } }
+    val renderFrom = windowStart + (hourBucket - RENDER_BEHIND_H).coerceAtLeast(0) * HOUR_MS
+    val renderTo = minOf(windowEnd, windowStart + (hourBucket + RENDER_AHEAD_H) * HOUR_MS)
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth()) {
@@ -126,7 +142,7 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
                 }
             }
         }
-        TimeRuler(windowStart, windowEnd, totalWidth, scroll, clock)
+        TimeRuler(windowStart, renderFrom, renderTo, totalWidth, scroll, clock)
         if (channels.isEmpty()) {
             Centered { Text(stringResource(R.string.no_channels_filter), color = Palette.TextDim) }
             return@Column
@@ -135,13 +151,14 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
             items(channels, key = { it.id }) { ch ->
                 GuideRow(
                     channel = ch, epg = epg, windowStart = windowStart, windowEnd = windowEnd,
+                    renderFrom = renderFrom, renderTo = renderTo,
                     totalWidth = totalWidth, scroll = scroll, clock = clock, booked = booked,
                     onPlay = { onPlay(ch) },
                     onCell = { cell ->
                         val p = cell.programme
                         if (p != null) onProgramme(ch, p) else if (clock in cell.start until cell.stop) onPlay(ch)
                     },
-                    onFocusCell = { focus = ch to it },
+                    onFocusCell = { focus.value = ch to it },
                 )
             }
         }
@@ -149,9 +166,9 @@ fun GuideScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Chan
 }
 
 @Composable
-private fun InfoPanel(focus: Pair<Channel, Cell>?, clock: Long) {
+private fun InfoPanel(focusState: State<Pair<Channel, Cell>?>, clock: Long) {
     Column(Modifier.fillMaxWidth().height(96.dp).padding(start = 48.dp, end = 440.dp, top = 4.dp, bottom = 4.dp)) {
-        val (channel, cell) = focus ?: run {
+        val (channel, cell) = focusState.value ?: run {
             Text(stringResource(R.string.guide_title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.guide_hint),
                 color = Palette.TextDim, style = MaterialTheme.typography.bodyMedium)
@@ -177,7 +194,7 @@ private fun InfoPanel(focus: Pair<Channel, Cell>?, clock: Long) {
 }
 
 @Composable
-private fun TimeRuler(start: Long, end: Long, totalWidth: Dp, scroll: ScrollState, clock: Long) {
+private fun TimeRuler(start: Long, from: Long, end: Long, totalWidth: Dp, scroll: ScrollState, clock: Long) {
     Row(Modifier.fillMaxWidth().height(28.dp)) {
         Box(Modifier.width(CHANNEL_COL + 48.dp).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
             Text(clock.dayLabel() + "  " + clock.hhmm(), style = MaterialTheme.typography.labelLarge,
@@ -185,7 +202,7 @@ private fun TimeRuler(start: Long, end: Long, totalWidth: Dp, scroll: ScrollStat
         }
         Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll, enabled = false)) {
             Box(Modifier.width(totalWidth).fillMaxHeight()) {
-                var t = start
+                var t = start + ((from - start) / SLOT_MS) * SLOT_MS
                 while (t < end) {
                     val x = DP_PER_MIN * ((t - start) / 60_000f)
                     val midnight = t.hhmm() == "00:00"
@@ -208,6 +225,8 @@ private fun GuideRow(
     epg: EpgData,
     windowStart: Long,
     windowEnd: Long,
+    renderFrom: Long,
+    renderTo: Long,
     totalWidth: Dp,
     scroll: ScrollState,
     clock: Long,
@@ -236,8 +255,13 @@ private fun GuideRow(
         }
         Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll)) {
             Row(Modifier.width(totalWidth).fillMaxHeight()) {
-                cells.forEach { cell ->
-                    ProgrammeCell(cell, clock, booked, Modifier.width(DP_PER_MIN * ((cell.stop - cell.start) / 60_000f)), onCell, onFocusCell)
+                val visible = cells.filter { it.stop > renderFrom && it.start < renderTo }
+                val lead = visible.firstOrNull()?.start ?: renderFrom
+                if (lead > windowStart) Spacer(Modifier.width(DP_PER_MIN * ((lead - windowStart) / 60_000f)))
+                visible.forEach { cell ->
+                    key(cell.start) {
+                        ProgrammeCell(cell, clock, booked, Modifier.width(DP_PER_MIN * ((cell.stop - cell.start) / 60_000f)), onCell, onFocusCell)
+                    }
                 }
             }
             if (clock in windowStart until windowEnd) {

@@ -5,3 +5,6 @@ local.properties
 .idea/
 .kotlin/
 dist/
+keystore/
+keystore.properties
+secrets.properties

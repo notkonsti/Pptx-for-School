@@ -21,11 +21,11 @@ import java.util.Locale
 
 /** Builds a MediaSource per channel so every stream gets its own headers / keys. */
 @OptIn(UnstableApi::class)
-class StreamFactory(private val client: OkHttpClient) {
+class StreamFactory(private val client: OkHttpClient, private val clientFor: (String) -> OkHttpClient = { client }) {
 
     fun create(channel: Channel, spec: StreamSpec = channel.stream): MediaSource {
         val headers = spec.headers.filterKeys { !it.equals("User-Agent", true) }
-        val dataSource = OkHttpDataSource.Factory(client)
+        val dataSource = OkHttpDataSource.Factory(clientFor(spec.url))
             .setUserAgent(spec.headers["User-Agent"] ?: DEFAULT_UA)
             .setDefaultRequestProperties(headers)
 

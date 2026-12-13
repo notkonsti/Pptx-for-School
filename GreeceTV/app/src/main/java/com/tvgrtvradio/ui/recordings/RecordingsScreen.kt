@@ -60,7 +60,8 @@ fun RecordingsScreen(vm: HomeViewModel, onPlayFile: (String) -> Unit) {
     val now = dvr.recordings.filter { it.status == RecStatus.RECORDING }
     val scheduled = dvr.recordings.filter { it.status == RecStatus.SCHEDULED }.sortedBy { it.startMs }
     val done = dvr.recordings.filter { it.status == RecStatus.COMPLETED || it.status == RecStatus.FAILED }.sortedByDescending { it.startMs }
-    val exact = vm.dvrManager.canScheduleExact()
+    val exact = remember { vm.dvrManager.canScheduleExact() }
+    val free = remember(dvr) { vm.dvrManager.freeBytes().bytesText() }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -70,7 +71,7 @@ fun RecordingsScreen(vm: HomeViewModel, onPlayFile: (String) -> Unit) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.tab_recordings), style = MaterialTheme.typography.headlineSmall)
-                Chip(stringResource(R.string.free_space, vm.dvrManager.freeBytes().bytesText()))
+                Chip(stringResource(R.string.free_space, free))
                 Chip(stringResource(R.string.n_recorded, done.count { it.status == RecStatus.COMPLETED }))
                 Chip(stringResource(R.string.n_scheduled, scheduled.size))
             }

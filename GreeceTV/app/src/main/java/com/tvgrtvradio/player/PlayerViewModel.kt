@@ -12,6 +12,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -56,7 +57,8 @@ data class PlayerUiState(
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application.app
-    private val streams = StreamFactory(app.httpClient)
+    private val streams = StreamFactory(app.httpClient, app.vip::clientFor)
+    private var resolveJob: Job? = null
 
     val player: ExoPlayer = ExoPlayer.Builder(
         application,
@@ -69,6 +71,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             /* handleAudioFocus = */ true,
         )
         .setHandleAudioBecomingNoisy(true)
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    /* minBufferMs = */ 15_000,
+                    /* maxBufferMs = */ 50_000,
+                    /* bufferForPlaybackMs = */ 1_000,
+                    /* bufferForPlaybackAfterRebufferMs = */ 2_000,
+                )
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .build(),
+        )
         // Lets the Google TV Streamer switch the HDMI output to the stream's frame rate (25/50 Hz for Greek TV).
         .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS)
         .build()
@@ -178,11 +191,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         retries = 0
         retryJob?.cancel()
         watchdog?.cancel()
+        resolveJob?.cancel()
         _state.update { it.copy(streamIndex = index, error = null, buffering = true, nowPlaying = null, quality = null) }
-        player.setMediaSource(streams.create(channel, channel.streams[index]))
-        player.prepare()
-        player.playWhenReady = true
         flashInfo()
+        val spec = channel.streams[index]
+        val key = spec.vipKey
+        if (key == null) {
+            start(channel, spec)
+        } else {
+            // VIP: ask the stream server for the current URL first.
+            player.stop()
+            resolveJob = viewModelScope.launch {
+                val resolved = runCatching { app.vip.resolve(key) }.getOrNull()
+                if (_state.value.channel?.id != channel.id || _state.value.streamIndex != index) return@launch
+                if (resolved != null) start(channel, resolved)
+                else if (!tryNextStream()) _state.update { it.copy(buffering = false, error = str(R.string.err_http)) }
+            }
+        }
         if (channel.streams.size > 1 && prefs.value.autoSwitchStreams) {
             // A source that never starts (stalled CDN, silent geo-block) counts as failed too.
             watchdog = viewModelScope.launch {
@@ -192,6 +217,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+    }
+
+    private fun start(channel: Channel, spec: com.tvgrtvradio.data.StreamSpec) {
+        player.setMediaSource(streams.create(channel, spec))
+        player.prepare()
+        player.playWhenReady = true
     }
 
     private fun tryNextStream(): Boolean {

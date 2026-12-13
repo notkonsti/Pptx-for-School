@@ -23,7 +23,7 @@ import javax.crypto.spec.SecretKeySpec
  *    with AES-128 decryption). The result is a single seekable .ts / .mp4 file.
  *  - Anything else (MPEG-TS over HTTP, Icecast…): the byte stream is written as-is.
  */
-class StreamRecorder(private val client: OkHttpClient) {
+class StreamRecorder(private val baseClient: OkHttpClient, private val clientFor: (String) -> OkHttpClient = { baseClient }) {
 
     class Result(val file: File, val bytes: Long)
 
@@ -169,7 +169,7 @@ class StreamRecorder(private val client: OkHttpClient) {
 
     // ------------------------------------------------------------- helpers
 
-    private fun request(spec: StreamSpec, url: String) = client.newCall(
+    private fun request(spec: StreamSpec, url: String) = clientFor(url).newCall(
         Request.Builder().url(url).apply {
             header("User-Agent", spec.headers["User-Agent"] ?: StreamFactory.DEFAULT_UA)
             spec.headers.filterKeys { !it.equals("User-Agent", true) }.forEach { (k, v) -> header(k, v) }

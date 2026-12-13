@@ -9,6 +9,7 @@ import com.tvgrtvradio.data.LoadState
 import com.tvgrtvradio.data.MediaKind
 import com.tvgrtvradio.data.Settings
 import com.tvgrtvradio.epg.Programme
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,8 +39,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun refresh(force: Boolean = true) {
         viewModelScope.launch { app.playlists.load(MediaKind.RADIO, force) }
         viewModelScope.launch {
-            app.playlists.load(MediaKind.TV, force)
-            app.epg.load(force)
+            val tv = async { app.playlists.load(MediaKind.TV, force) }
+            val guide = async { app.epg.load(force) }
+            tv.await(); guide.await()
             app.dvr.applySeriesRules(app.playlists.channels(MediaKind.TV), app.epg.data.value)
             app.dvr.reconcile()
         }

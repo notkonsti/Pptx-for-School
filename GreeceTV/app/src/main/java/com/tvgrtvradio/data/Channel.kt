@@ -8,7 +8,10 @@ data class StreamSpec(
     val headers: Map<String, String> = emptyMap(),
     /** ClearKey pairs, hex KID -> hex key. Empty when the stream is not encrypted. */
     val clearKeys: Map<String, String> = emptyMap(),
+    /** `sec:` entry: resolved at play time through the VIP server (e.g. "ch1"). */
+    val vipKey: String? = null,
 ) {
+    val isVip: Boolean get() = vipKey != null
     val isDash: Boolean get() = url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
 
     /** The built-in DVR can capture HLS and plain HTTP streams, not encrypted DASH. */
@@ -16,13 +19,14 @@ data class StreamSpec(
 
     val kindLabel: String
         get() = when {
+            isVip -> "VIP"
             isDash && clearKeys.isNotEmpty() -> "DASH · encrypted"
             isDash -> "DASH"
             url.contains(".m3u8", ignoreCase = true) -> "HLS"
             else -> "Direct"
         }
 
-    val host: String get() = url.substringAfter("://").substringBefore('/').substringBefore(':')
+    val host: String get() = if (isVip) "VIP-Server" else url.substringAfter("://").substringBefore('/').substringBefore(':')
 }
 
 data class Channel(
@@ -35,6 +39,8 @@ data class Channel(
     val genre: String?,
     /** XMLTV id used to look up the programme guide. */
     val tvgId: String?,
+    /** tvg-name: the old app grouped alternative sources by it. */
+    val tvgName: String? = null,
     val kind: MediaKind,
     /** Every source for this channel in playlist order; the player falls back through them. */
     val streams: List<StreamSpec>,

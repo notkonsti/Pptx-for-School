@@ -72,14 +72,15 @@ class RecorderService : Service() {
                 dvr.store.updateRecording(id) { it.copy(status = RecStatus.RECORDING, error = null) }
                 refreshNotification()
                 var lastSave = 0L
-                val recorder = StreamRecorder(app.httpClient)
+                val recorder = StreamRecorder(app.httpClient, app.vip::clientFor)
                 val sources = channel.streams.filter { it.recordable }.ifEmpty { error(getString(R.string.dvr_no_recordable)) }
                 var best: StreamRecorder.Result? = null
                 var lastError: Exception? = null
                 // Geo-blocked or dead source: fall through to the next one.
                 for (source in sources) {
                     try {
-                        val r = recorder.record(source, dvr.recordingsDir, base, rec.recordUntil) { bytes ->
+                        val spec = source.vipKey?.let { app.vip.resolve(it) } ?: source
+                        val r = recorder.record(spec, dvr.recordingsDir, base, rec.recordUntil) { bytes ->
                             val now = System.currentTimeMillis()
                             if (now - lastSave > 10_000) {
                                 lastSave = now

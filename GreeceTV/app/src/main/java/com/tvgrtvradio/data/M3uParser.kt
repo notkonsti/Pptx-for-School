@@ -21,13 +21,19 @@ object M3uParser {
     private val attrRegex = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
 
     /** "ΕΡΤ1 HD (2)", "ΕΡΤ SPORTS 1 (ΕΝΑΛΛΑΚΤΙΚΟ)", "SKAI HD (1)" are alternative sources of one channel. */
-    private val altSuffix = Regex("""\s*\((?:\d+|εναλλακτικο|εναλλακτικό|alt|backup|b)\)\s*$""", RegexOption.IGNORE_CASE)
+    private val altSuffix = Regex(
+        """\s*(?:\((?:\d+|vip|εναλλακτικο|εναλλακτικό|alt|backup|b)\)|[-–]\s*(?:εναλλακτικο|εναλλακτικό))\s*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Set by the app: `sec:` (VIP) entries are kept only when the VIP resolver is configured. */
+    @Volatile var vipEnabled: Boolean = false
 
     /** Parses the playlist and folds duplicate entries into one channel with several streams. */
     fun parse(text: String, kind: MediaKind): List<Channel> {
         val merged = LinkedHashMap<String, MutableList<Channel>>()
         for (ch in parseEntries(text, kind)) {
-            val key = (ch.tvgId?.lowercase(Locale.ROOT) ?: "") + "|" + ch.name.lowercase(Locale.ROOT)
+            val key = ch.group.lowercase(Locale.ROOT) + "|" + mergeName(ch)
             merged.getOrPut(key) { ArrayList() } += ch
         }
         val seenIds = HashSet<String>()
@@ -39,6 +45,19 @@ object M3uParser {
                 streams = list.flatMap { it.streams }.distinctBy { it.url },
             )
         }.mapIndexed { i, ch -> ch.copy(number = i + 1) }
+    }
+
+    /**
+     * Same rule as the old app: entries of one group with the same tvg-name are one channel
+     * (MEGA HD, MEGA HD (2), MEGA (vip), …). A digit right after the tvg-name means a different
+     * channel (ΒΟΥΛΗ2 is not ΒΟΥΛΗ).
+     */
+    private fun mergeName(ch: Channel): String {
+        val base = ch.name.lowercase(Locale.ROOT)
+        val tvg = ch.tvgName?.lowercase(Locale.ROOT)?.trim().orEmpty()
+        if (tvg.isEmpty()) return base
+        val next = if (base.startsWith(tvg)) base.getOrNull(tvg.length) else null
+        return if (next != null && next.isDigit()) base else tvg
     }
 
     private fun parseEntries(text: String, kind: MediaKind): List<Channel> {
@@ -104,6 +123,7 @@ object M3uParser {
             logo = logo,
             genre = attrs["tvg-genre"]?.takeIf { it.isNotBlank() },
             tvgId = attrs["tvg-id"]?.takeIf { it.isNotBlank() },
+            tvgName = attrs["tvg-name"]?.takeIf { it.isNotBlank() },
             kind = kind,
             streams = listOf(
                 stream.copy(
@@ -115,6 +135,10 @@ object M3uParser {
     }
 
     internal fun parseStream(line: String): StreamSpec? {
+        if (line.startsWith("sec:", ignoreCase = true)) {
+            val key = line.substringAfter(':').trim()
+            return if (vipEnabled && key.isNotEmpty()) StreamSpec(url = "sec:$key", vipKey = key) else null
+        }
         val url = line.substringBefore('|').trim()
         if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return null
         val options = line.substringAfter('|', "").trim()

@@ -1,6 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// VIP stream server of the old app: secrets.properties (not in git).
+val secrets = Properties().apply {
+    rootProject.file("secrets.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+fun secret(key: String) = "\"" + secrets.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+// Release signing: keystore.properties (not in git) points at your own keystore.
+val signing = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
 
 android {
@@ -14,8 +27,23 @@ android {
         // Google TV Streamer ships Android 14; 26 keeps older Google TV / Android TV boxes working.
         minSdk = 26
         targetSdk = 36
-        versionCode = 400
-        versionName = "4.0.0"
+        versionCode = 410
+        versionName = "4.1.0"
+
+        buildConfigField("String", "VIP_URL", secret("vip.url"))
+        buildConfigField("String", "VIP_HEADERS", secret("vip.headers"))
+        buildConfigField("String", "VIP_PIN", secret("vip.pin"))
+    }
+
+    signingConfigs {
+        if (signing.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -27,6 +55,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

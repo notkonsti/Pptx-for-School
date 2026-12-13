@@ -7,8 +7,9 @@ No ads, no Firebase, no tracking.
 ## Features
 
 - **Live TV and radio** from the same M3U playlists as before (GitHub `possiblelife/gtrvlst`).
-- **One channel, several streams.** Duplicates such as `ΕΡΤ1 HD (2)` or `… (ΕΝΑΛΛΑΚΤΙΚΟ)` are folded
-  into one channel. If a stream is geo-blocked, offline or stalls, the player moves to the next one
+- **One channel, several streams.** Entries of a group with the same `tvg-name` (`MEGA HD`,
+  `MEGA HD (2)`, `MEGA (vip)`, …) are one channel, including the VIP streams of the old app
+  (`sec:chN`, resolved through its stream server with a pinned certificate). If a stream is geo-blocked, offline or stalls, the player moves to the next one
   and remembers the one that worked. **Hold OK** in the player to pick a stream by hand.
 - **Cable-style guide (EPG).** XMLTV grid (`grgu.xml`) with a "now" line, focused-programme details,
   filters (with listings, favourites, all), now/next in the player banner and on channel cards.
@@ -30,12 +31,19 @@ No ads, no Firebase, no tracking.
 Requires JDK 17+ and the Android SDK (platform `android-37.2`).
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk` (package `com.tvgrtvradio.debug`).
-For a Play Store release, sign `assembleRelease` with your own upload key; the release package is
-`com.tvgrtvradio`, the same as the old app.
+Always install the **release** build on the TV: the debug build is unoptimised and much slower.
+Two local files (not in git) are needed next to `settings.gradle.kts`:
+
+- `keystore.properties` + `keystore/greecetv-release.jks`: the signing key. Keep them: an update
+  must be signed with the same key, otherwise Android refuses to install it over the old one.
+- `secrets.properties`: the VIP stream server (`vip.url`, `vip.headers`, optional `vip.pin`).
+  Without it the app builds fine, the `sec:` (VIP) streams are just left out.
+
+The release package is `com.tvgrtvradio`, the same as the old app; uninstall the old Play Store
+version first (different signature).
 
 ## Install on the Google TV Streamer
 
@@ -45,7 +53,7 @@ For a Play Store release, sign `assembleRelease` with your own upload key; the r
 
 ```bash
 adb connect <streamer-ip>:5555
-adb install -r app-debug.apk
+adb install -r GreeceTV-4.1.0.apk
 ```
 
 On first use, open **Settings › Recordings › On-time recordings** and allow "Alarms & reminders"
@@ -58,4 +66,5 @@ so scheduled recordings start while the app is closed.
 - Encrypted DASH streams (ClearKey) can be watched but not recorded; the DVR uses the channel's
   HLS/TS alternatives when it has them.
 - Removed from the old app: ads (AdMob/consent), Firebase, WebView "website" channels,
-  `sec:` resolver entries, the third-party sports sources and the Chromecast proxy.
+  the third-party sports sources and the Chromecast proxy. Website-only sources (e.g. MEGA (4) on
+  aliez5, the Vindral web player) are not included because they need a browser.

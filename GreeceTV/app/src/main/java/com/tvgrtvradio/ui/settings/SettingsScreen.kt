@@ -24,6 +24,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -140,7 +143,7 @@ fun SettingsScreen(vm: HomeViewModel) {
             }
         }
         item {
-            val exact = vm.dvrManager.canScheduleExact()
+            val exact = remember { vm.dvrManager.canScheduleExact() }
             Row(stringResource(R.string.exact_alarms), stringResource(if (exact) R.string.exact_on else R.string.exact_off)) {
                 if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) runCatching {
                     context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
@@ -148,7 +151,9 @@ fun SettingsScreen(vm: HomeViewModel) {
             }
         }
         item {
-            Row(stringResource(R.string.storage), stringResource(R.string.free_space, vm.dvrManager.freeBytes().bytesText()), vm.dvrManager.recordingsDir.path) {}
+            val free = remember { vm.dvrManager.freeBytes().bytesText() }
+            val dir = remember { vm.dvrManager.recordingsDir.path }
+            Row(stringResource(R.string.storage), stringResource(R.string.free_space, free), dir) {}
         }
 
         header(R.string.section_sources)
@@ -314,13 +319,23 @@ fun SearchScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Cha
     val radio by vm.radio.collectAsState()
     val key = query.trim().searchKey()
 
-    val tvHits = remember(key, tv) { if (key.length < 2) emptyList() else vm.channels(MediaKind.TV).filter { key in it.name.searchKey() } }
-    val radioHits = remember(key, radio) { if (key.length < 2) emptyList() else vm.channels(MediaKind.RADIO).filter { key in it.name.searchKey() || key in (it.genre ?: "").searchKey() } }
-    val progHits = remember(key, epg, tv) {
+    // Normalised search keys are built once per list, not on every key press.
+    val tvIndex = remember(tv) { vm.channels(MediaKind.TV).map { it to it.name.searchKey() } }
+    val radioIndex = remember(radio) { vm.channels(MediaKind.RADIO).map { it to (it.name + " " + (it.genre ?: "")).searchKey() } }
+    val progIndex by produceState(emptyList<Triple<Channel, Programme, String>>(), epg, tv) {
+        value = withContext(Dispatchers.Default) {
+            vm.channels(MediaKind.TV).filter { it.tvgId != null }.flatMap { ch ->
+                epg.programmes(ch.tvgId).map { Triple(ch, it, it.title.searchKey()) }
+            }
+        }
+    }
+    val tvHits = remember(key, tvIndex) { if (key.length < 2) emptyList() else tvIndex.filter { key in it.second }.map { it.first } }
+    val radioHits = remember(key, radioIndex) { if (key.length < 2) emptyList() else radioIndex.filter { key in it.second }.map { it.first } }
+    val progHits = remember(key, progIndex) {
         if (key.length < 3) emptyList() else {
-            val channels = vm.channels(MediaKind.TV).filter { it.tvgId != null }
-            channels.flatMap { ch -> epg.programmes(ch.tvgId).filter { it.stop > clock && key in it.title.searchKey() }.map { ch to it } }
-                .sortedBy { it.second.start }.take(40)
+            val now = System.currentTimeMillis()
+            progIndex.asSequence().filter { it.second.stop > now && key in it.third }
+                .map { it.first to it.second }.sortedBy { it.second.start }.take(40).toList()
         }
     }
 

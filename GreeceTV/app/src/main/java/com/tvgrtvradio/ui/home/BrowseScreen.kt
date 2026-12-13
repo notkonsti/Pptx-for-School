@@ -65,7 +65,8 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
     val epg by vm.epg.collectAsState()
     val clock by vm.clock.collectAsState()
     val dvr by vm.dvr.collectAsState()
-    var focused by remember { mutableStateOf<Channel?>(null) }
+    // Read only by the hero, so moving between cards doesn't recompose every row.
+    val focused = remember { mutableStateOf<Channel?>(null) }
 
     val byId = remember(channels) { channels.associateBy { it.id } }
     val continueTitle = stringResource(R.string.row_continue)
@@ -77,10 +78,10 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
             addAll(channels.grouped())
         }
     }
-    val recordingIds = dvr.recordings.filter { it.status == RecStatus.RECORDING }.map { it.channelId }.toSet()
+    val recordingIds = remember(dvr) { dvr.recordings.filter { it.status == RecStatus.RECORDING }.map { it.channelId }.toSet() }
 
     Column(Modifier.fillMaxSize()) {
-        Hero(focused ?: rows.firstOrNull()?.channels?.firstOrNull(), epg, clock)
+        Hero(focused, rows.firstOrNull()?.channels?.firstOrNull(), epg, clock)
         LazyColumn(
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
@@ -106,7 +107,7 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
                                 progress = now?.progress(clock),
                                 onClick = { onPlay(ch) },
                                 onLongClick = { vm.toggleFavorite(ch.id) },
-                                onFocused = { focused = ch },
+                                onFocused = { focused.value = ch },
                             )
                         }
                     }
@@ -117,7 +118,8 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
 }
 
 @Composable
-private fun Hero(channel: Channel?, epg: com.tvgrtvradio.epg.EpgData, clock: Long) {
+private fun Hero(focused: androidx.compose.runtime.State<Channel?>, fallback: Channel?, epg: com.tvgrtvradio.epg.EpgData, clock: Long) {
+    val channel = focused.value ?: fallback
     Row(
         Modifier.fillMaxWidth().height(190.dp).padding(horizontal = 48.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
