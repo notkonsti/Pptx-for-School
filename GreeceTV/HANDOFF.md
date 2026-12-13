@@ -53,3 +53,9 @@
   mit den arm64-Bibliotheken der ersten APK nur für den Emulator zusammengesetzt (scratchpad/merged.apk)
   und startet; sie zeigt zuerst ihre Nutzungsbedingungen. Das Akzeptieren wurde von der
   Rechteprüfung blockiert → Nutzer muss das freigeben. Logos liegen NICHT in der APK (werden geladen).
+- Greek TV im Emulator nach Freigabe der AGB gestartet: Orestiada TV ist dort vorhanden
+  (Logo orange, EPG „Πολιτιστικές Εκδηλώσεις“), spielt ab. Die Stream-Adresse ist aber nicht
+  auslesbar: kein Log, Mediensitzung enthält nur den Namen, Emulator ohne Root. Weitere Wege
+  (App weiter umbauen, deren Firebase mit deren Schlüsseln abfragen) bewusst NICHT gemacht.
+  Logos ebenfalls nur über das Netz geladen. → Adresse/Logos müssen aus offizieller Quelle kommen
+  oder vom Nutzer (z. B. Link von der Facebook-Seite des Senders) geliefert werden.
