@@ -1,3 +1,6 @@
 #EXTM3U
 # Zusätzliche Sender, die nicht in der GitHub-Playlist stehen. Werden beim Laden angehängt.
-# Orestiada TV: Stream-Link folgt vom Nutzer.
+# "blank:" = Platzhalter ohne Stream. Ein echter Stream mit gleichem tvg-name und gleicher Gruppe
+# in der Playlist wird automatisch zusammengeführt und bevorzugt.
+#EXTINF:-1 group-title="ΠΕΡΙΦΕΡΕΙΑΚΑ" tvg-name="ORESTIADA TV",Orestiada TV
+blank:

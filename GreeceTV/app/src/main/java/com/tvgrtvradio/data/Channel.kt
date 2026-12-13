@@ -26,14 +26,18 @@ data class StreamSpec(
     val web: WebSource? = null,
 ) {
     val isWeb: Boolean get() = web != null
+
+    /** Placeholder for a channel that has no stream yet ("blank:" in the playlist). */
+    val isBlank: Boolean get() = url == BLANK
     val isVip: Boolean get() = vipKey != null
     val isDash: Boolean get() = url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
 
     /** The built-in DVR can capture HLS and plain HTTP streams, not encrypted DASH. */
-    val recordable: Boolean get() = clearKeys.isEmpty() && !isDash && !isWeb
+    val recordable: Boolean get() = clearKeys.isEmpty() && !isDash && !isWeb && !isBlank
 
     val kindLabel: String
         get() = when {
+            isBlank -> "–"
             isVip -> "VIP"
             web?.mode == WebMode.YOUTUBE -> "YouTube"
             isWeb -> "Web"
@@ -45,6 +49,8 @@ data class StreamSpec(
 
     val host: String get() = if (isVip) "VIP-Server" else url.substringAfter("://").substringBefore('/').substringBefore(':')
 }
+
+const val BLANK = "blank:"
 
 data class Channel(
     /** Stable across playlist updates (stream URLs change often, names rarely do). */

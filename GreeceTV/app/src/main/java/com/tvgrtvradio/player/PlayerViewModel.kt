@@ -242,6 +242,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(streamIndex = index, error = null, buffering = true, nowPlaying = null, quality = null, web = null) }
         flashInfo()
         val spec = channel.streams[index]
+        if (spec.isBlank) {
+            player.stop()
+            player.clearMediaItems() // don't leave the previous channel's last frame on screen
+            if (!tryNextStream()) _state.update { it.copy(buffering = false, error = str(R.string.err_no_stream)) }
+            return
+        }
         val key = spec.vipKey
         val web = spec.web
         if (web != null) {

@@ -162,4 +162,5 @@
     <string name="slate_title">Diese Sendung darf nicht im Internet gezeigt werden</string>
     <string name="slate_next">Nächste Sendung: %1$s um %2$s</string>
     <string name="slate_hint">▲▼ anderer Sender</string>
+    <string name="err_no_stream">Für diesen Sender ist noch kein Stream eingetragen.</string>
 </resources>

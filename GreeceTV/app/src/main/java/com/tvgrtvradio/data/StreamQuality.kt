@@ -64,6 +64,7 @@ class StreamQuality(context: Context, base: OkHttpClient, private val vip: VipRe
     }
 
     private fun sortKey(spec: StreamSpec): Long {
+        if (spec.isBlank) return FAILED - 1
         val q = get(spec)
         return when {
             q == null -> if (spec.isWeb) UNKNOWN_WEB else UNKNOWN
@@ -76,7 +77,7 @@ class StreamQuality(context: Context, base: OkHttpClient, private val vip: VipRe
     /** Probes the channel's streams that have no fresh result (in parallel, bounded by [timeoutMs]). */
     suspend fun probe(channel: Channel, timeoutMs: Long = 3_500) {
         if (channel.streams.size < 2) return
-        val todo = channel.streams.filter { get(it) == null && !it.isWeb }
+        val todo = channel.streams.filter { get(it) == null && !it.isWeb && !it.isBlank }
         if (todo.isEmpty()) return
         withTimeoutOrNull(timeoutMs) { coroutineScope { todo.map { async { probeOne(it) } }.awaitAll() } }
         save()
@@ -86,7 +87,7 @@ class StreamQuality(context: Context, base: OkHttpClient, private val vip: VipRe
     suspend fun probeAll(channels: List<Channel>) {
         val gate = Semaphore(6)
         coroutineScope {
-            channels.filter { it.streams.size > 1 }.flatMap { ch -> ch.streams.filter { get(it) == null && !it.isWeb } }
+            channels.filter { it.streams.size > 1 }.flatMap { ch -> ch.streams.filter { get(it) == null && !it.isWeb && !it.isBlank } }
                 .distinctBy { it.url }
                 .map { spec -> async { gate.withPermit { withTimeoutOrNull(6_000) { probeOne(spec) } } } }
                 .awaitAll()

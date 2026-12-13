@@ -48,14 +48,19 @@ import com.tvgrtvradio.epg.Programme
 import com.tvgrtvradio.ui.theme.Palette
 
 @Composable
-fun ChannelLogo(url: String?, name: String, modifier: Modifier = Modifier, padding: Dp = 14.dp, overlay: Boolean = false) {
+fun ChannelLogo(logo: String?, name: String, modifier: Modifier = Modifier, padding: Dp = 14.dp, overlay: Boolean = false) {
+    // Dark logos (black lettering) get a light tile so they stay readable.
+    val dark = logo?.endsWith(com.tvgrtvradio.data.PlaylistRepository.DARK_LOGO) == true
+    val url = logo?.removeSuffix(com.tvgrtvradio.data.PlaylistRepository.DARK_LOGO)
     var failed by remember(url) { mutableStateOf(url == null) }
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier
             .clip(shape)
             .then(
-                if (overlay) {
+                if (dark) {
+                    Modifier.background(Color(0xFFEFF3FA).copy(alpha = if (overlay) 0.88f else 1f))
+                } else if (overlay) {
                     // Over video: see-through backing plus a hairline so the logo never melts into the picture.
                     Modifier
                         .background(Color.Black.copy(alpha = 0.38f))

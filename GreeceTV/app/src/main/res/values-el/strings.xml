@@ -160,4 +160,5 @@
     <string name="slate_title">Αυτή η εκπομπή δεν επιτρέπεται να μεταδοθεί στο διαδίκτυο</string>
     <string name="slate_next">Επόμενη εκπομπή: %1$s στις %2$s</string>
     <string name="slate_hint">▲▼ άλλο κανάλι</string>
+    <string name="err_no_stream">Δεν έχει καταχωριστεί ακόμη ροή για αυτό το κανάλι.</string>
 </resources>

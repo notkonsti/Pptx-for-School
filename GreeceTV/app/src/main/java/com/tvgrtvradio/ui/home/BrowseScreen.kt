@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,7 +110,8 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
     Row(Modifier.fillMaxSize()) {
         // Left: groups. Focusing a group shows its channels; ▶ moves into the list.
         LazyColumn(
-            Modifier.width(280.dp).fillMaxHeight(),
+            // ◀ from the channel list returns to the selected group, not to the group next to the row.
+            Modifier.width(280.dp).fillMaxHeight().focusRestorer(),
             contentPadding = PaddingValues(start = 40.dp, end = 12.dp, top = 12.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

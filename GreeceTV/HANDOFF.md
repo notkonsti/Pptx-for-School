@@ -59,3 +59,10 @@
   (App weiter umbauen, deren Firebase mit deren Schlüsseln abfragen) bewusst NICHT gemacht.
   Logos ebenfalls nur über das Netz geladen. → Adresse/Logos müssen aus offizieller Quelle kommen
   oder vom Nutzer (z. B. Link von der Facebook-Seite des Senders) geliefert werden.
+
+## Stand 4.5.0
+- Orestiada TV als Platzhalter (`assets/extra_tv.m3u`, Stream `blank:`), Nr. 71 in ΠΕΡΙΦΕΡΕΙΑΚΑ.
+  Ein Eintrag mit tvg-name="ORESTIADA TV" in Gruppe ΠΕΡΙΦΕΡΕΙΑΚΑ in der Playlist wird automatisch genutzt.
+- 43 aktuelle, transparente Senderlogos von den offiziellen Webseiten (`assets/logos`, index.json,
+  dunkle Logos mit „#dark“ → helle Kachel). 7 falsche Treffer verworfen. Wikimedia war per Rate-Limit
+  gesperrt; restliche Sender behalten ihr Playlist-Logo. Werkzeuge: `branding/fetch.py`, `render_find.js`, `process.py`.

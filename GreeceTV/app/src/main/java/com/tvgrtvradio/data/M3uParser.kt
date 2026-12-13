@@ -149,6 +149,7 @@ object M3uParser {
     }
 
     internal fun parseStream(line: String): StreamSpec? {
+        if (line.trim().equals(BLANK, ignoreCase = true)) return StreamSpec(BLANK)
         if (line.startsWith("sec:", ignoreCase = true)) {
             val key = line.substringAfter(':').trim()
             return if (vipEnabled && key.isNotEmpty()) StreamSpec(url = "sec:$key", vipKey = key) else null

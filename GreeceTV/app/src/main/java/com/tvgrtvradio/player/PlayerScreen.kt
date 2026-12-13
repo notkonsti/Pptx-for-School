@@ -253,6 +253,7 @@ private fun InfoBanner(channel: Channel, s: PlayerUiState, favorite: Boolean, re
                     when {
                         s.paused -> Chip(stringResource(R.string.chip_paused), color = Palette.SurfaceHigh)
                         s.behindLiveMs > 30_000 -> Chip("−${s.behindLiveMs / 60_000}:${((s.behindLiveMs / 1000) % 60).toString().padStart(2, '0')}", color = Palette.SurfaceHigh)
+                        s.error != null -> Unit
                         else -> Chip(stringResource(R.string.chip_live), color = Palette.Live)
                     }
                     s.quality?.let { Chip(it) }

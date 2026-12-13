@@ -47,14 +47,14 @@ class PlaylistRepository(
 
         val cache = cacheFile(kind)
         if (flow.value !is LoadState.Ready && cache.exists()) {
-            val cached = withContext(Dispatchers.Default) { M3uParser.parse(withExtras(cache.readText(), kind), kind) }
+            val cached = withContext(Dispatchers.Default) { withLogos(M3uParser.parse(withExtras(cache.readText(), kind), kind)) }
             if (cached.isNotEmpty()) flow.value = LoadState.Ready(cached, fromCache = true)
         }
 
         val url = settings.current().let { if (kind == MediaKind.TV) it.tvPlaylistUrl else it.radioPlaylistUrl }
         try {
             val text = download(url)
-            val parsed = withContext(Dispatchers.Default) { M3uParser.parse(withExtras(text, kind), kind) }
+            val parsed = withContext(Dispatchers.Default) { withLogos(M3uParser.parse(withExtras(text, kind), kind)) }
             if (parsed.isEmpty()) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_empty))
             withContext(Dispatchers.IO) { cache.writeText(text) }
             flow.value = LoadState.Ready(parsed, fromCache = false)
@@ -78,6 +78,25 @@ class PlaylistRepository(
         }
     }
 
+    /**
+     * Current, transparent logos shipped with the app (assets/logos, taken from each channel's
+     * official website) replace the playlist logos. Dark logos are marked with "#dark".
+     */
+    private val logoIndex: Map<String, Pair<String, Boolean>> by lazy {
+        runCatching {
+            val o = org.json.JSONObject(context.assets.open("logos/index.json").bufferedReader().use { it.readText() })
+            o.keys().asSequence().associateWith { k ->
+                val v = o.getJSONObject(k)
+                v.getString("f") to v.optBoolean("dark")
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun withLogos(channels: List<Channel>): List<Channel> = channels.map { ch ->
+        val hit = logoIndex[(ch.group.trim() + "|" + ch.name.trim()).lowercase()] ?: return@map ch
+        ch.copy(logo = "file:///android_asset/logos/${hit.first}" + if (hit.second) DARK_LOGO else "")
+    }
+
     /** Channels shipped with the app (assets/extra_tv.m3u) are added to the downloaded playlist. */
     private fun withExtras(text: String, kind: MediaKind): String {
         if (kind != MediaKind.TV) return text
@@ -88,6 +107,8 @@ class PlaylistRepository(
     private fun cacheFile(kind: MediaKind) = File(context.filesDir, "playlist_${kind.name.lowercase()}.m3u")
 
     companion object {
+        /** Marker on a logo URL: the logo is dark and needs a light tile behind it. */
+        const val DARK_LOGO = "#dark"
         const val DEFAULT_TV_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/refs/heads/main/tst/gv2"
         const val DEFAULT_RADIO_URL = "https://raw.githubusercontent.com/possiblelife/gtrvlst/refs/heads/main/grra.txt"
     }
