@@ -24,6 +24,8 @@ data class StreamSpec(
     val vipKey: String? = null,
     /** Web page / YouTube source; resolved in the player. */
     val web: WebSource? = null,
+    /** Where the stream comes from when it is not the user's playlist (e.g. "alivegr"). */
+    val source: String? = null,
 ) {
     val isWeb: Boolean get() = web != null
 

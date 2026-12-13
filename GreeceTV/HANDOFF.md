@@ -77,3 +77,12 @@
 - HIGH TV, AIGAIO, Αλήθεια, Επιλογές: alte Logos (Nutzerwunsch), nur freigestellt.
 - Vouli.tv (ΔΙΑΔΙΚΤΥΑΚΑ-ΚΥΠΡΟΣ) ist der zyprische Politiksender, NICHT das Parlament – eigenes Logo behalten.
 - Nicht auf Gerät getestet (Limrun-Guthaben aufgebraucht); kompiliert, Vorschau in `branding/logos-review/`.
+
+## Stand 4.7.0 – AliveGR
+- `data/AliveGrSource.kt`: lädt https://api.alivegr.app/v1/channels (Cache `alivegr_channels.json`),
+  ordnet per Namens-Schlüssel (griech./lat. Varianten, ΣΠΟΡ=SPORTS, Alias-Liste) zu, hängt Streams mit
+  `source="alivegr"` an. Simulation: 142/247 Sender, ~300 Zusatz-Streams. Ausgeschlossen: nackte IPs,
+  ddns.net, x-roku-Header; DRM nur ClearKey.
+- „Ταινίες και Σειρές“ aus dem Plugin NICHT gebaut: Quelle greek-movies.com + resolveurl (Datei-Hoster,
+  i. d. R. ohne Rechte). Alternative angeboten: offizielle Gratis-Mediatheken (ERTflix, Sender-Webseiten/YouTube).
+- Nicht auf Gerät getestet (Limrun-Guthaben leer); kompiliert.

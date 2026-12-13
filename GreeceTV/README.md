@@ -16,6 +16,11 @@ No ads, no Firebase, no tracking.
   (no page, no ads). `webview`/`webepg` sources fall back to showing the page with ad hosts blocked
   and the video isolated full screen. YouTube channels play their current live video (or the
   channel's uploads) in the official embed player.
+- **Extra streams from AliveGR.** The public channel list of the open-source Kodi add-on
+  plugin.video.alivegr (GPL-3.0, api.alivegr.app) adds alternative sources to matching channels,
+  labelled "alivegr" in the stream picker. Relays on bare IPs/DDNS and streams needing a spoofed
+  device ID are left out. The add-on's movie/series section (greek-movies.com via file-host
+  resolvers) is intentionally not included.
 - **Cable-style guide (EPG).** XMLTV grid (`grgu.xml`) with a "now" line, focused-programme details,
   filters (with listings, favourites, all), now/next in the player banner and on channel cards.
 - **DVR.** One-touch record (● key or red button), record from the guide, **series recording**

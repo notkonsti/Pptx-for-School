@@ -29,6 +29,8 @@ class PlaylistRepository(
     private val client: OkHttpClient,
     private val settings: SettingsStore,
 ) {
+    private val aliveGr = AliveGrSource(context, client)
+    @Volatile private var aliveGrStreams: Map<String, List<StreamSpec>> = emptyMap()
     private val states = MediaKind.entries.associateWith { MutableStateFlow<LoadState>(LoadState.Loading) }
     private val locks = MediaKind.entries.associateWith { Mutex() }
 
@@ -54,7 +56,10 @@ class PlaylistRepository(
         val url = settings.current().let { if (kind == MediaKind.TV) it.tvPlaylistUrl else it.radioPlaylistUrl }
         try {
             val text = download(url)
-            val parsed = withContext(Dispatchers.Default) { withLogos(M3uParser.parse(withExtras(text, kind), kind)) }
+            if (kind == MediaKind.TV) aliveGrStreams = aliveGr.load()
+            val parsed = withContext(Dispatchers.Default) {
+                withLogos(M3uParser.parse(withExtras(text, kind), kind)).let { if (kind == MediaKind.TV) aliveGr.merge(it, aliveGrStreams) else it }
+            }
             if (parsed.isEmpty()) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_empty))
             withContext(Dispatchers.IO) { cache.writeText(text) }
             flow.value = LoadState.Ready(parsed, fromCache = false)

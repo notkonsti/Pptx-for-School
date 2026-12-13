@@ -307,7 +307,7 @@ private fun StreamPicker(
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.stream_n, i + 1), style = MaterialTheme.typography.titleSmall)
-                        Text(listOfNotNull(qualityOf(spec), spec.kindLabel, spec.host).joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(listOfNotNull(spec.source, qualityOf(spec), spec.kindLabel, spec.host).joinToString(" · "), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     when {
                         i == current -> Chip(stringResource(R.string.chip_playing), color = Palette.Live)
