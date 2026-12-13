@@ -19,3 +19,7 @@
 3. Senderlogos aus `GreektvForMyApp.apk` übernehmen (Wunsch des Nutzers: "die Icons sind gut"):
    prüfen, ob sie in der APK liegen oder geladen werden; passende Logos den Sendern zuordnen
    (Vorrang vor den Playlist-Logos), in die App einbauen, testen.
+4. **16:9 erzwingen** (Wunsch des Nutzers): Bild immer bildschirmfüllend 16:9 darstellen, auch 4:3-
+   oder falsch signalisierte Sender. Umsetzung: in `PlayerScreen.kt` Standard-Bildformat auf 16:9
+   (PlayerView `RESIZE_MODE_FILL` auf 16:9-Fläche); in den Einstellungen „Bildformat“ als neue
+   Standardoption „16:9“ (Einpassen/Zoomen bleiben wählbar). Testen mit einem 4:3-Sender.
