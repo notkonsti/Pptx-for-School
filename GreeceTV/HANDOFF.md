@@ -103,3 +103,10 @@ New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, V
 - YouTubeCatalog pages through `youtubei/v1/browse` continuations (first `continuationCommand` token): up to 4 extra pages of playlists, 12 of videos (verified: 153 playlists, 1300 videos).
 - AliveGR: channels the playlist lacks are added as own channels at the end of their group (Panhellenic→ΠΑΝΕΛΛΑΔΙΚΑ, Regional→ΠΕΡΙΦΕΡΕΙΑΚΑ, Web TV→ΔΙΑΔΙΚΤΥΑΚΑ, Cinema→ΤΑΙΝΙΕΣ, Kids→ΠΑΙΔΙΚΑ, Music→ΜΟΥΣΙΚΗ, Sports→ΑΘΛΗΤΙΚΑ, International→ΔΙΕΘΝΗ ΔΙΚΤΥΑ, Pancypriot→ΠΑΓΚΥΠΡΙΑ); ids `TV:alivegr:<key>`. 138 channels (simulation).
 - Filtered hosts: bare IPs, dynamic DNS, bozztv.com, smart-tv-data.com, aftermind.xyz, anacon.org (ad pages behind Cloudflare Turnstile, not streams – why AliveGR's Orestiada entry can't be used). NEXUS, ASTIR, CINERAMA, GOLDEN CHANNEL, NETMAX are kept at the user's request (vaughnsoft.net FLV streams).
+
+## 4.10.0 – VOD search (Greeklish), focus fix, MEGA full episode lists
+
+- Bug: opening a show/playlist removed the focused tile; Android moved focus to the first tab ("Live-TV"), whose onFocus switched tabs ("wirft mich zurück"). Fix in `ui/vod/VodScreen.kt`: `FocusKeeper` parks focus on the content Box (focusable only while `parked`) before swapping content, then focuses the first episode, or on Back the tile that was opened (catalog scroll state is kept per provider).
+- Search: first item "Suchen" in the VOD side column; searches all providers' shows + newest episodes. `data/Greeklish.kt` builds a lossy key so Greek and Greeklish meet (camping/kampingk/Κάμπινγκ → "kavig", 8essalonikh/Θεσσαλονίκη, boulh/Βουλή …); also used by the channel search tab (all words must match).
+- MEGA: shows without a usable link text get og:title/og:image from their page (Κάμπινγκ instead of "Kampingk"); episodes follow "Περισσότερα" → /episodes?id=…&type=… and /episodes/page/N/ (Κάμπινγκ: all 29 instead of 24).
+- Not device-tested (no emulator credits).

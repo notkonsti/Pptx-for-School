@@ -177,4 +177,8 @@
     <string name="vod_play_failed">Das Video kann gerade nicht abgespielt werden.</string>
     <string name="vod_yt_blocked">Der Kanal erlaubt dieses Video nicht in anderen Playern.</string>
     <string name="vod_section_series">Komplette Serien auf YouTube (A–Z)</string>
+    <string name="vod_search">Suchen</string>
+    <string name="vod_search_hint">Serie oder Sendung suchen (auch Greeklish, z. B. kamping)</string>
+    <string name="vod_search_loading">Kataloge werden geladen … %1$d/%2$d</string>
+    <string name="vod_search_shows">Serien &amp; Sendungen</string>
 </resources>

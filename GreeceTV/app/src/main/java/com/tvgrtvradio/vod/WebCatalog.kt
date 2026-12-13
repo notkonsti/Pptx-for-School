@@ -7,6 +7,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** How a broadcaster's own website lists its shows and episodes. */
 data class WebSite(
@@ -27,17 +29,61 @@ data class WebSite(
  */
 class WebCatalog(private val client: OkHttpClient) {
 
-    data class Card(val url: String, val title: String, val thumb: String?)
+    data class Card(val url: String, val title: String, val thumb: String?, val guessed: Boolean = false)
 
-    fun shows(site: WebSite): List<Card> = site.showLists.flatMap { list ->
-        get(list)?.let { cards(list, it, site.showPattern) }.orEmpty()
-    }.distinctBy { it.url }
+    fun shows(site: WebSite): List<Card> {
+        val list = site.showLists.flatMap { page ->
+            get(page)?.let { cards(page, it, site.showPattern) }.orEmpty()
+        }.distinctBy { it.url }
+        // Links without a usable name or picture (menu tiles): take both from the show page itself.
+        val missing = list.filter { it.guessed || it.thumb == null }.take(80)
+        if (missing.isEmpty()) return list
+        val pool = Executors.newFixedThreadPool(8)
+        val meta = try {
+            missing.map { c -> pool.submit<Pair<String, Pair<String?, String?>>> { c.url to pageMeta(c.url) } }
+                .mapNotNull { runCatching { it.get(20, TimeUnit.SECONDS) }.getOrNull() }.toMap()
+        } finally {
+            pool.shutdownNow()
+        }
+        return list.map { c ->
+            val (title, image) = meta[c.url] ?: return@map c
+            c.copy(
+                title = if (c.guessed && title != null) title else c.title,
+                thumb = c.thumb ?: image,
+                guessed = c.guessed && title == null,
+            )
+        }
+    }
+
+    /** og:title (without " | MEGA TV" and the like) and og:image of a page. */
+    private fun pageMeta(url: String): Pair<String?, String?> {
+        val html = get(url) ?: return null to null
+        fun og(name: String) = Regex("""<meta[^>]+property=["']og:$name["'][^>]+content=["']([^"']+)["']""").find(html)?.groupValues?.get(1)
+            ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:$name["']""").find(html)?.groupValues?.get(1)
+        val title = og("title")?.let(::clean)?.substringBefore(" | ")?.substringBefore(" - MEGA")?.trim()?.takeIf { it.length > 1 }
+        return title to og("image")
+    }
 
     fun episodes(site: WebSite, showUrl: String): List<VodEpisode> {
         val html = get(showUrl) ?: return emptyList()
         val fromJson = skaiEpisodes(showUrl, html)
         if (fromJson.isNotEmpty()) return fromJson
-        return cards(showUrl, html, site.episodePattern).filter { it.url != showUrl }.map { VodEpisode(it.title, it.thumb, page = it.url) }
+        val first = cards(showUrl, html, site.episodePattern).filter { it.url != showUrl }
+        // MEGA lists only the newest episodes on the show page; "Περισσότερα" leads to all of them, page by page.
+        val more = Regex("""href="(https://www\.megatv\.com/episodes\?id=([^"&]+)&(?:amp;)?type=([^"&]+))"""").find(html)
+        val all = if (more == null) first else {
+            val (id, type) = more.destructured
+            val out = LinkedHashMap<String, Card>()
+            for (page in 1..40) {
+                val url = if (page == 1) "https://www.megatv.com/episodes?id=$id&type=$type"
+                else "https://www.megatv.com/episodes/page/$page/?id=$id&type=$type"
+                val found = get(url)?.let { cards(url, it, site.episodePattern) }.orEmpty().filter { it.url !in out }
+                if (found.isEmpty()) break
+                found.forEach { out[it.url] = it }
+            }
+            out.values.toList().ifEmpty { first }
+        }
+        return all.map { VodEpisode(it.title.trimEnd(' ', '-', '|', '–'), it.thumb, page = it.url) }
     }
 
     fun latest(site: WebSite): List<VodEpisode> = site.latest.flatMap { page ->
@@ -157,7 +203,7 @@ class WebCatalog(private val client: OkHttpClient) {
             if (slot[0] == null && title != null) slot[0] = title
             if (slot[1] == null && abs != null) slot[1] = abs
         }
-        return found.map { (url, v) -> Card(url, v[0] ?: titleFromSlug(url), v[1]) }
+        return found.map { (url, v) -> Card(url, v[0] ?: titleFromSlug(url), v[1], guessed = v[0] == null) }
     }
 
     private fun attr(tag: String, name: String): String? =

@@ -329,12 +329,12 @@ fun SearchScreen(vm: HomeViewModel, onPlay: (Channel) -> Unit, onProgramme: (Cha
             }
         }
     }
-    val tvHits = remember(key, tvIndex) { if (key.length < 2) emptyList() else tvIndex.filter { key in it.second }.map { it.first } }
-    val radioHits = remember(key, radioIndex) { if (key.length < 2) emptyList() else radioIndex.filter { key in it.second }.map { it.first } }
+    val tvHits = remember(key, tvIndex) { if (key.length < 2) emptyList() else tvIndex.filter { com.tvgrtvradio.data.Greeklish.matches(it.second, key) }.map { it.first } }
+    val radioHits = remember(key, radioIndex) { if (key.length < 2) emptyList() else radioIndex.filter { com.tvgrtvradio.data.Greeklish.matches(it.second, key) }.map { it.first } }
     val progHits = remember(key, progIndex) {
         if (key.length < 3) emptyList() else {
             val now = System.currentTimeMillis()
-            progIndex.asSequence().filter { it.second.stop > now && key in it.third }
+            progIndex.asSequence().filter { it.second.stop > now && com.tvgrtvradio.data.Greeklish.matches(it.third, key) }
                 .map { it.first to it.second }.sortedBy { it.second.start }.take(40).toList()
         }
     }

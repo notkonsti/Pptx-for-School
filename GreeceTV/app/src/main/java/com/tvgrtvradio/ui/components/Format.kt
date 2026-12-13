@@ -44,6 +44,4 @@ fun Long.bytesText(): String = when {
 }
 
 /** Accent- and case-insensitive key so "ερτ" matches "ΕΡΤ1" and "Σκάι" matches "ΣΚΑΪ". */
-fun String.searchKey(): String =
-    Normalizer.normalize(this, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase(Locale.ROOT)
-        .replace('ς', 'σ')
+fun String.searchKey(): String = com.tvgrtvradio.data.Greeklish.key(this)

@@ -175,4 +175,8 @@
     <string name="vod_play_failed">Το βίντεο δεν μπορεί να αναπαραχθεί αυτή τη στιγμή.</string>
     <string name="vod_yt_blocked">Το κανάλι δεν επιτρέπει αυτό το βίντεο σε άλλους player.</string>
     <string name="vod_section_series">Ολοκληρωμένες σειρές στο YouTube (Α–Ω)</string>
+    <string name="vod_search">Αναζήτηση</string>
+    <string name="vod_search_hint">Αναζήτηση σειράς ή εκπομπής (και με greeklish, π.χ. kamping)</string>
+    <string name="vod_search_loading">Φόρτωση καταλόγων … %1$d/%2$d</string>
+    <string name="vod_search_shows">Σειρές &amp; εκπομπές</string>
 </resources>
