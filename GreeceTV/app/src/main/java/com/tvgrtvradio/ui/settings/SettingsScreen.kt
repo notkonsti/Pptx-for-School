@@ -125,9 +125,9 @@ fun SettingsScreen(vm: HomeViewModel) {
             ) { vm.updateSettings { it.copy(invertZap = !it.invertZap) } }
         }
         item {
-            val labels = listOf(R.string.aspect_fit, R.string.aspect_zoom, R.string.aspect_fill)
-            Row(stringResource(R.string.aspect), stringResource(labels[s.aspectMode.coerceIn(0, 2)])) {
-                vm.updateSettings { it.copy(aspectMode = (it.aspectMode + 1) % 3) }
+            val labels = listOf(R.string.aspect_169, R.string.aspect_fit, R.string.aspect_zoom, R.string.aspect_fill)
+            Row(stringResource(R.string.aspect), stringResource(labels[s.aspectMode.coerceIn(0, 3)])) {
+                vm.updateSettings { it.copy(aspectMode = (it.aspectMode + 1) % 4) }
             }
         }
 

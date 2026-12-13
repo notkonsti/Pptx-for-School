@@ -44,3 +44,12 @@
    fokussierten Sender. OK = abspielen, OK halten = Favorit. Gleiches Layout für Radio
    (ohne EPG, mit Genre). Datei: `ui/home/BrowseScreen.kt`.
    Hinweis: Auf dem TV des Nutzers läuft noch 4.2.2 (Weiterschauen steht oben) → 4.2.3+/neu installieren.
+
+## Stand 13.12. 18:40 – Version 4.4.0 gebaut und geschickt
+- ERLEDIGT: 1 (Qualitäts-Sortierung), 4 (16:9 Standard), 5 (Gruppen-Reihenfolge + Nummern),
+  6 (ΤΗΛΕΟΠΤΙΚΑ ΠΡΟΓΡΑΜΜΑΤΑ entfernt), 7 (Tafel-Erkennung: 45 s Standbild, nicht schwarz → Hinweis
+  mit nächster Sendung; griechische OCR gibt es in ML Kit nicht), 8 (vertikale Liste mit Gruppen-Spalte).
+- OFFEN: 2 + 3 (Orestiada TV / Logos aus Greek TV). Die vollständige APK vom TV (armeabi-v7a) wurde
+  mit den arm64-Bibliotheken der ersten APK nur für den Emulator zusammengesetzt (scratchpad/merged.apk)
+  und startet; sie zeigt zuerst ihre Nutzungsbedingungen. Das Akzeptieren wurde von der
+  Rechteprüfung blockiert → Nutzer muss das freigeben. Logos liegen NICHT in der APK (werden geladen).

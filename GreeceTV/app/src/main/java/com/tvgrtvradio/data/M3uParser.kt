@@ -44,7 +44,20 @@ object M3uParser {
                 logo = list.firstNotNullOfOrNull { it.logo },
                 streams = list.flatMap { it.streams }.distinctBy { it.url },
             )
-        }.mapIndexed { i, ch -> ch.copy(number = i + 1) }
+        }.let { list -> if (kind == MediaKind.TV) list.sortedBy { groupRank(it.group) } else list }
+            .mapIndexed { i, ch -> ch.copy(number = i + 1) }
+    }
+
+    /** TV group order requested by the user; every other group keeps its playlist order after these. */
+    private val groupOrder = listOf("ΠΑΝΕΛΛΑΔΙΚΑ", "ΠΕΡΙΦΕΡΕΙΑΚΑ", "ΔΙΑΔΙΚΤΥΑΚΑ", "ΤΑΙΝΙΕΣ")
+
+    /** Programme-guide websites, not channels. */
+    private val hiddenGroups = setOf("ΤΗΛΕΟΠΤΙΚΑ ΠΡΟΓΡΑΜΜΑΤΑ")
+
+    fun groupRank(group: String): Int {
+        val g = group.trim().uppercase(Locale.ROOT)
+        val i = groupOrder.indexOf(g)
+        return if (i >= 0) i else groupOrder.size
     }
 
     /**
@@ -113,6 +126,7 @@ object M3uParser {
 
         val stream = parseStream(urlLine) ?: return null
         val group = attrs["group-title"].orEmpty().ifBlank { "ΑΛΛΑ" }
+        if (group.trim().uppercase(Locale.ROOT) in hiddenGroups) return null
         val logo = attrs["tvg-logo"]?.takeIf { it.isNotBlank() }?.replace("hub://", LOGO_HUB)
 
         return Channel(

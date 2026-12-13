@@ -53,6 +53,8 @@ data class PlayerUiState(
     val showStreams: Boolean = false,
     /** Web source being opened (invisible while digging, on screen in page mode). */
     val web: WebSession? = null,
+    /** The broadcaster shows a "no internet rights" slate (static picture for a long time). */
+    val slate: Boolean = false,
 )
 
 @OptIn(UnstableApi::class)
@@ -200,7 +202,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         watchdog?.cancel()
         player.stop()
         _state.update {
-            it.copy(channel = channel, failedStreams = emptySet(), showStreams = false, streamIndex = 0,
+            it.copy(channel = channel, failedStreams = emptySet(), showStreams = false, streamIndex = 0, slate = false,
                 buffering = true, error = null, web = null, nowPlaying = null, quality = null)
         }
         flashInfo()
@@ -221,6 +223,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val f = player.videoFormat ?: return
         if (f.height <= 0) return
         app.quality.learn(spec, f.height, f.frameRate, f.bitrate.toLong().coerceAtLeast(0))
+    }
+
+    fun setSlate(on: Boolean) {
+        if (_state.value.slate != on) _state.update { it.copy(slate = on) }
     }
 
     fun qualityLabel(spec: com.tvgrtvradio.data.StreamSpec): String? = app.quality.get(spec)?.label

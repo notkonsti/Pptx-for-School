@@ -156,4 +156,8 @@
     <string name="choose">Επιλογή</string>
     <string name="err_no_live">Το κανάλι δεν μεταδίδει ζωντανά αυτή τη στιγμή.</string>
     <string name="err_web">Δεν βρέθηκε ροή στην ιστοσελίδα.</string>
+    <string name="aspect_169">Αναγκαστικό 16:9</string>
+    <string name="slate_title">Αυτή η εκπομπή δεν επιτρέπεται να μεταδοθεί στο διαδίκτυο</string>
+    <string name="slate_next">Επόμενη εκπομπή: %1$s στις %2$s</string>
+    <string name="slate_hint">▲▼ άλλο κανάλι</string>
 </resources>

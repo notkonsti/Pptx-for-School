@@ -1,6 +1,27 @@
 package com.tvgrtvradio.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
+import androidx.tv.material3.Surface
+import com.tvgrtvradio.data.M3uParser
+import com.tvgrtvradio.ui.components.ProgressBar
+import com.tvgrtvradio.ui.components.RecDot
+import com.tvgrtvradio.ui.components.hhmm
+import com.tvgrtvradio.ui.components.timeRange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,56 +86,123 @@ private fun BrowseContent(kind: MediaKind, channels: List<Channel>, vm: HomeView
     val epg by vm.epg.collectAsState()
     val clock by vm.clock.collectAsState()
     val dvr by vm.dvr.collectAsState()
-    // Read only by the hero, so moving between cards doesn't recompose every row.
-    val focused = remember { mutableStateOf<Channel?>(null) }
 
     val byId = remember(channels) { channels.associateBy { it.id } }
     val continueTitle = stringResource(R.string.row_continue)
     val favoritesTitle = stringResource(R.string.row_favorites)
-    val rows: List<ChannelGroup> = remember(channels, settings.recents, settings.favorites, continueTitle) {
-        val groups = channels.grouped()
-        // ΠΑΝΕΛΛΑΔΙΚΑ (the national channels) always comes first, before history and favourites.
-        val (national, others) = groups.partition { it.title.trim().equals(FIRST_GROUP, ignoreCase = true) }
+    // Groups in the user's order (ΠΑΝΕΛΛΑΔΙΚΑ, ΠΕΡΙΦΕΡΕΙΑΚΑ, ΔΙΑΔΙΚΤΥΑΚΑ, ΤΑΙΝΙΕΣ, …), then favourites and history.
+    val groups: List<ChannelGroup> = remember(channels, settings.recents, settings.favorites, continueTitle) {
         buildList {
-            addAll(national)
-            settings.recents.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { add(ChannelGroup(continueTitle, it)) }
+            addAll(channels.grouped().sortedBy { M3uParser.groupRank(it.title) })
             channels.filter { it.id in settings.favorites }.takeIf { it.isNotEmpty() }?.let { add(ChannelGroup(favoritesTitle, it)) }
-            addAll(others)
+            settings.recents.mapNotNull(byId::get).filter { it.kind == kind }.takeIf { it.isNotEmpty() }
+                ?.let { add(ChannelGroup(continueTitle, it)) }
         }
     }
+    if (groups.isEmpty()) return
+    var selected by rememberSaveable(kind) { mutableIntStateOf(0) }
+    val group = groups[selected.coerceIn(0, groups.lastIndex)]
     val recordingIds = remember(dvr) { dvr.recordings.filter { it.status == RecStatus.RECORDING }.map { it.channelId }.toSet() }
+    val listState = rememberLazyListState()
+    LaunchedEffect(group.title) { listState.scrollToItem(0) }
 
-    Column(Modifier.fillMaxSize()) {
-        Hero(focused, rows.firstOrNull()?.channels?.firstOrNull(), epg, clock)
+    Row(Modifier.fillMaxSize()) {
+        // Left: groups. Focusing a group shows its channels; ▶ moves into the list.
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+            Modifier.width(280.dp).fillMaxHeight(),
+            contentPadding = PaddingValues(start = 40.dp, end = 12.dp, top = 12.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(rows, key = { it.title }) { row ->
-                Column {
-                    Text(
-                        row.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(start = 48.dp, bottom = 12.dp),
-                    )
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        items(row.channels, key = { row.title + it.id }) { ch ->
-                            val now = epg.at(ch.tvgId, clock)
-                            ChannelCard(
-                                channel = ch,
-                                favorite = ch.id in settings.favorites,
-                                recording = ch.id in recordingIds,
-                                nowTitle = now?.title,
-                                progress = now?.progress(clock),
-                                onClick = { onPlay(ch) },
-                                onLongClick = { vm.toggleFavorite(ch.id) },
-                                onFocused = { focused.value = ch },
-                            )
-                        }
+            itemsIndexed(groups, key = { _, g -> g.title }) { i, g ->
+                Surface(
+                    onClick = { selected = i },
+                    modifier = Modifier.fillMaxWidth().height(52.dp).onFocusChanged { if (it.isFocused) selected = i },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (g.title == group.title) Color.White.copy(alpha = 0.10f) else Color.Transparent,
+                        contentColor = Palette.TextPrimary,
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color(0xFF0A0F1E),
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+                ) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(g.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(g.channels.size.toString(), style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.6f))
                     }
+                }
+            }
+        }
+        // Right: the group's channels as a vertical list with now / next.
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            contentPadding = PaddingValues(start = 8.dp, end = 48.dp, top = 12.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(group.channels, key = { group.title + it.id }) { ch ->
+                ChannelRow(
+                    channel = ch,
+                    favorite = ch.id in settings.favorites,
+                    recording = ch.id in recordingIds,
+                    epg = epg,
+                    clock = clock,
+                    onClick = { onPlay(ch) },
+                    onLongClick = { vm.toggleFavorite(ch.id) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelRow(
+    channel: Channel,
+    favorite: Boolean,
+    recording: Boolean,
+    epg: com.tvgrtvradio.epg.EpgData,
+    clock: Long,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val tv = channel.kind == MediaKind.TV
+    val now = if (tv) epg.at(channel.tvgId, clock) else null
+    val next = if (tv) epg.next(channel.tvgId, clock) else null
+    Surface(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = Modifier.fillMaxWidth().height(if (tv) 96.dp else 72.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = Palette.Surface.copy(alpha = 0.55f),
+            contentColor = Palette.TextPrimary,
+            focusedContainerColor = Color.White,
+            focusedContentColor = Color(0xFF0A0F1E),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(channel.number.toString(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(44.dp))
+            ChannelLogo(channel.logo, channel.name, Modifier.size(width = 112.dp, height = 63.dp), padding = 6.dp)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (favorite) Icon(painterResource(R.drawable.ic_star), null, tint = Palette.Gold, modifier = Modifier.size(16.dp))
+                    if (recording) RecDot()
+                }
+                val dim = LocalContentColor.current.copy(alpha = 0.7f)
+                if (now != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(now.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(timeRange(now.start, now.stop), style = MaterialTheme.typography.bodySmall, color = dim)
+                    }
+                    ProgressBar(now.progress(clock), Modifier.fillMaxWidth(0.7f))
+                    next?.let {
+                        Text("${it.start.hhmm()}  ${it.title}", style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    Text(channel.genre ?: channel.group, style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 1)
                 }
             }
         }

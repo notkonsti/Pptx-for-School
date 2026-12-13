@@ -28,7 +28,7 @@ data class Settings(
     val infoTimeoutSec: Int = 5,
     /** Cable boxes differ: by default ▲ goes to the next (higher) channel. */
     val invertZap: Boolean = false,
-    /** 0 = fit, 1 = zoom (crop), 2 = stretch. */
+    /** 0 = force 16:9 (default), 1 = fit, 2 = zoom (crop), 3 = stretch. */
     val aspectMode: Int = 0,
     val prePaddingMin: Int = 1,
     val postPaddingMin: Int = 3,
@@ -56,7 +56,7 @@ class SettingsStore(private val context: Context) {
         val stall = intPreferencesKey("stall_timeout")
         val info = intPreferencesKey("info_timeout")
         val invertZap = booleanPreferencesKey("invert_zap")
-        val aspect = intPreferencesKey("aspect")
+        val aspect = intPreferencesKey("aspect_v2")
         val prePad = intPreferencesKey("pre_padding")
         val postPad = intPreferencesKey("post_padding")
     }

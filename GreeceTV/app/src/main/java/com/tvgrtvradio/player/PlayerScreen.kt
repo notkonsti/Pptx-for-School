@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.tvgrtvradio.ui.components.hhmm
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +79,21 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
     val clock = System.currentTimeMillis() + 0 * s.behindLiveMs // recomposes with the 1 s ticker
     val recording = channel != null && dvr.recordings.any { it.channelId == channel.id && it.status == RecStatus.RECORDING }
 
+    // Watch for "no internet rights" slates: static, non-black picture for 45 s.
+    val playerViewRef = remember { arrayOfNulls<PlayerView>(1) }
+    val detector = remember { SlateDetector() }
+    LaunchedEffect(channel?.id, s.streamIndex, s.web) {
+        detector.reset()
+        vm.setSlate(false)
+        if (channel?.kind != MediaKind.TV || s.web != null) return@LaunchedEffect
+        while (true) {
+            delay(5_000)
+            val surface = playerViewRef[0]?.videoSurfaceView as? android.view.SurfaceView ?: continue
+            val playing = vm.player.isPlaying
+            vm.setSlate(playing && detector.check(surface, System.currentTimeMillis()))
+        }
+    }
+
     BackHandler {
         when {
             s.showStreams -> vm.setStreamsVisible(false)
@@ -96,19 +113,23 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                     setKeepContentOnPlayerReset(false)
                     isFocusable = false
                     player = vm.player
+                    playerViewRef[0] = this
                 }
             },
             update = {
                 // Page mode: hide the native video surface so it can't cover the web player.
                 it.visibility = if (s.web?.sniff == false) android.view.View.INVISIBLE else android.view.View.VISIBLE
                 it.resizeMode = when (prefs.aspectMode) {
-                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    // 0 = 16:9 (the view itself is 16:9, the picture fills it), 3 = stretch to screen
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                 }
             },
             onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (prefs.aspectMode == 0) {
+                Modifier.align(Alignment.Center).aspectRatio(16f / 9f)
+            } else Modifier.fillMaxSize(),
         )
 
         // Web sources: invisible behind the black video surface while digging, on top in page mode.
@@ -165,6 +186,22 @@ fun PlayerScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                 modifier = Modifier.align(Alignment.TopEnd).padding(40.dp)
                     .clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 24.dp, vertical = 8.dp),
             )
+        }
+
+        if (s.slate && channel != null && !s.showList && !s.showStreams) {
+            val next = epg.next(channel.tvgId, clock)
+            Column(
+                Modifier.align(Alignment.TopCenter).padding(top = 40.dp)
+                    .clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = 0.82f))
+                    .padding(horizontal = 28.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(stringResource(R.string.slate_title), style = MaterialTheme.typography.titleMedium)
+                next?.let {
+                    Text(stringResource(R.string.slate_next, it.title, it.start.hhmm()), style = MaterialTheme.typography.bodyMedium, color = Palette.TextDim)
+                }
+                Text(stringResource(R.string.slate_hint), style = MaterialTheme.typography.labelMedium, color = Palette.TextFaint)
+            }
         }
 
         s.message?.let {
