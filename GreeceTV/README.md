@@ -58,7 +58,7 @@ The release package is `com.greecetv.tvradio`, so it installs next to the old Pl
 
 ```bash
 adb connect <streamer-ip>:5555
-adb install -r GreeceTV-4.2.1.apk
+adb install -r GreeceTV-4.2.2.apk
 ```
 
 On first use, open **Settings › Recordings › On-time recordings** and allow "Alarms & reminders"

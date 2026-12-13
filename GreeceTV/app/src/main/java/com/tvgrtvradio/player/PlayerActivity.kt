@@ -57,6 +57,12 @@ class PlayerActivity : ComponentActivity() {
     /** Keys that should work even when no composable holds focus. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val s = viewModel.state.value
+        // After a long press opened the stream picker, swallow the rest of that press (key repeats
+        // and the final release). Otherwise the release "clicks" the focused stream and closes the menu.
+        if (event.keyCode in OK_KEYS && okLongPressed && (event.repeatCount > 0 || event.action == KeyEvent.ACTION_UP)) {
+            if (event.action == KeyEvent.ACTION_UP) okLongPressed = false
+            return true
+        }
         // OK: short press = channel list, hold = stream picker.
         if (event.keyCode in OK_KEYS && !s.showList && !s.showStreams) {
             when (event.action) {
@@ -64,7 +70,7 @@ class PlayerActivity : ComponentActivity() {
                     if (event.repeatCount == 0) okLongPressed = false
                     else if (!okLongPressed) { okLongPressed = true; viewModel.setStreamsVisible(true) }
                 }
-                KeyEvent.ACTION_UP -> if (!okLongPressed) viewModel.onOk()
+                KeyEvent.ACTION_UP -> { if (!okLongPressed) viewModel.onOk(); okLongPressed = false }
             }
             return true
         }
