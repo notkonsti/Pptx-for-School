@@ -111,9 +111,10 @@ New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, V
 - MEGA: shows without a usable link text get og:title/og:image from their page (Κάμπινγκ instead of "Kampingk"); episodes follow "Περισσότερα" → /episodes?id=…&type=… and /episodes/page/N/ (Κάμπινγκ: all 29 instead of 24).
 - Not device-tested (no emulator credits).
 
-## Für den nächsten Build (noch NICHT umgesetzt)
+## 4.11.0 – Kacheln des Users, MAKEDONIA → M.TV, MEGA PLAY (umgesetzt)
 
 - **015 MAKEDONIA TV entfernen** – ist derselbe Sender wie **011 M.TV HD**. MAKEDONIA TV kommt aus der AliveGR-Liste (als eigener Kanal hinzugefügt, weil der Name nicht zu „M.TV HD“ passt). Umsetzung: in `AliveGrSource` ein Alias `MAKEDONIA` → Key von „M.TV HD“ (laut `keys()` nur `M` – vorher prüfen), dann landen seine Streams als „alivegr“-Quelle bei M.TV HD statt als eigener Kanal. Danach rutschen die Nummern ab 016 um eins nach oben.
 - **MEGA PLAY als neuen Kanal hinzufügen** (ΔΙΑΔΙΚΤΥΑΚΑ, Logo MEGA): offizielle Seite https://www.megatv.com/megaplaylive/ – deren Player lädt `https://c422e6f66e3a41029fa6cf83cab8b1d5.msvdn.net/live/S46747281/DJSPnDk0TaKs/playlist.m3u8` (am 14.12.2026 vom US-Server 404 → sendet nur zeitweise oder geo). In `assets/extra_tv.m3u` als Stream 1 eintragen, dazu die Seite selbst als `|webdig`-Quelle (holt die aktuelle URL, falls sie sich ändert).
 - **Mega Cosmos: nicht hinzufügen** – laut megatv.com/mega-cosmos ein Abo-Sender für Kanada (Rogers, Bell), kein freier Stream. Die AliveGR-Quelle dafür ist ein Relay (smart-tv-data.com, gefiltert).
 - **Orestiada-Logo** einbauen (vom User geliefert; zugeschnitten in `dist/export/Orestiada_TV_Logo_1920x732.png`, helle Kachel verwenden).
+- Umsetzung 4.11.0: `assets/tiles/` = 361 vom User gestaltete 16:9-Kacheln (WebP 640×360, `index.json` „gruppe|name“ → Datei, Logo-URL mit `#tile`); `ChannelLogo` zeigt `#tile` randlos (FillBounds), Kacheln haben Vorrang vor `assets/logos`. Logos werden jetzt NACH dem AliveGR-Merge zugeordnet. MEGA PLAY-Kachel = MEGA-Kachel + „PLAY“ (bis der User eine eigene macht). Neue Kacheln: Datei nach Nummer aus der Kanalliste benennen und `index.json` ergänzen.

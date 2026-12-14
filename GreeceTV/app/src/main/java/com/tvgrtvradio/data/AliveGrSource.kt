@@ -152,7 +152,11 @@ class AliveGrSource(private val context: Context, private val client: OkHttpClie
             'Φ' to listOf("F"), 'Χ' to listOf("CH", "H"), 'Ψ' to listOf("PS"), 'Ω' to listOf("O"),
         )
         private val stop = Regex("""\b(HD|FHD|UHD|TV|CHANNEL|LIVE|GR|GREECE|TILEORASI|TILEORASH|TELEVISION)\b""")
-        private val alias = mapOf("STARKENTRIKISELLADAS" to "STARKELLADOS", "NEAKRITIS" to "NEATILEORASIKRITIS", "SAT" to "SAMIAKI")
+        private val alias = mapOf(
+            "STARKENTRIKISELLADAS" to "STARKELLADOS", "NEAKRITIS" to "NEATILEORASIKRITIS", "SAT" to "SAMIAKI",
+            // AliveGR's "MAKEDONIA TV" is the playlist's "M.TV HD" (key "M"): its streams go there, no second channel.
+            "MAKEDONIA" to "M",
+        )
 
         /**
          * Name keys for matching across Greek/Latin spellings: "ΕΡΤ1 HD" ~ "ERT 1", "ΕΡΤ2 ΣΠΟΡ" ~ "ERT 2 SPORTS",

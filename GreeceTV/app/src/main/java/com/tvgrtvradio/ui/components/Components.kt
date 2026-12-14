@@ -57,6 +57,17 @@ fun ChannelLogo(logo: String?, name: String, modifier: Modifier = Modifier, padd
     val dark = "dark" in style
     var failed by remember(url) { mutableStateOf(url == null) }
     val shape = RoundedCornerShape(10.dp)
+    if ("tile" in style && !failed) {
+        // A finished tile (background and logo in one picture): fill the card, no padding.
+        AsyncImage(
+            model = url,
+            contentDescription = name,
+            contentScale = ContentScale.FillBounds,
+            onError = { failed = true },
+            modifier = modifier.clip(shape),
+        )
+        return
+    }
     Box(
         modifier
             .clip(shape)

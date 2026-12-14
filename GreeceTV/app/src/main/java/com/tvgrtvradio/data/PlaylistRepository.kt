@@ -58,7 +58,8 @@ class PlaylistRepository(
             val text = download(url)
             if (kind == MediaKind.TV) aliveGrStreams = aliveGr.load()
             val parsed = withContext(Dispatchers.Default) {
-                withLogos(M3uParser.parse(withExtras(text, kind), kind)).let { if (kind == MediaKind.TV) aliveGr.merge(it, aliveGrStreams) else it }
+                // Logos last, so channels added from AliveGR get their tiles too.
+                withLogos(M3uParser.parse(withExtras(text, kind), kind).let { if (kind == MediaKind.TV) aliveGr.merge(it, aliveGrStreams) else it })
             }
             if (parsed.isEmpty()) throw IOException(context.getString(com.tvgrtvradio.R.string.playlist_empty))
             withContext(Dispatchers.IO) { cache.writeText(text) }
@@ -103,8 +104,17 @@ class PlaylistRepository(
         }.getOrDefault(emptyMap())
     }
 
+    /** Finished 16:9 tiles designed by the user (assets/tiles): shown as they are, edge to edge. */
+    private val tileIndex: Map<String, String> by lazy {
+        runCatching {
+            val o = org.json.JSONObject(context.assets.open("tiles/index.json").bufferedReader().use { it.readText() })
+            o.keys().asSequence().associateWith { k -> "file:///android_asset/tiles/${o.getString(k)}#tile" }
+        }.getOrDefault(emptyMap())
+    }
+
     private fun withLogos(channels: List<Channel>): List<Channel> = channels.map { ch ->
-        val hit = logoIndex[(ch.group.trim() + "|" + ch.name.trim()).lowercase()] ?: return@map ch
+        val key = (ch.group.trim() + "|" + ch.name.trim()).lowercase()
+        val hit = tileIndex[key] ?: logoIndex[key] ?: return@map ch
         ch.copy(logo = hit)
     }
 
