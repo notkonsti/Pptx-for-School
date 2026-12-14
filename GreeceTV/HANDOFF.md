@@ -114,3 +114,6 @@ New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, V
 ## Für den nächsten Build (noch NICHT umgesetzt)
 
 - **015 MAKEDONIA TV entfernen** – ist derselbe Sender wie **011 M.TV HD**. MAKEDONIA TV kommt aus der AliveGR-Liste (als eigener Kanal hinzugefügt, weil der Name nicht zu „M.TV HD“ passt). Umsetzung: in `AliveGrSource` ein Alias `MAKEDONIA` → Key von „M.TV HD“ (laut `keys()` nur `M` – vorher prüfen), dann landen seine Streams als „alivegr“-Quelle bei M.TV HD statt als eigener Kanal. Danach rutschen die Nummern ab 016 um eins nach oben.
+- **MEGA PLAY als neuen Kanal hinzufügen** (ΔΙΑΔΙΚΤΥΑΚΑ, Logo MEGA): offizielle Seite https://www.megatv.com/megaplaylive/ – deren Player lädt `https://c422e6f66e3a41029fa6cf83cab8b1d5.msvdn.net/live/S46747281/DJSPnDk0TaKs/playlist.m3u8` (am 14.12.2026 vom US-Server 404 → sendet nur zeitweise oder geo). In `assets/extra_tv.m3u` als Stream 1 eintragen, dazu die Seite selbst als `|webdig`-Quelle (holt die aktuelle URL, falls sie sich ändert).
+- **Mega Cosmos: nicht hinzufügen** – laut megatv.com/mega-cosmos ein Abo-Sender für Kanada (Rogers, Bell), kein freier Stream. Die AliveGR-Quelle dafür ist ein Relay (smart-tv-data.com, gefiltert).
+- **Orestiada-Logo** einbauen (vom User geliefert; zugeschnitten in `dist/export/Orestiada_TV_Logo_1920x732.png`, helle Kachel verwenden).
