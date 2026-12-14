@@ -113,4 +113,4 @@ New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, V
 
 ## Für den nächsten Build (noch NICHT umgesetzt)
 
-- **015 MAKEDONIA TV entfernen** – ist derselbe Sender wie **011 M.TV HD**. MAKEDONIA TV kommt aus der AliveGR-Liste (als eigener Kanal hinzugefügt, weil der Name nicht zu „M.TV HD“ passt). Umsetzung: in `AliveGrSource` ein Alias `MAKEDONIA` → Key von „M.TV HD“ (`MTV`), dann landen seine Streams als „alivegr“-Quelle bei M.TV HD statt als eigener Kanal. Danach rutschen die Nummern ab 016 um eins nach oben.
+- **015 MAKEDONIA TV entfernen** – ist derselbe Sender wie **011 M.TV HD**. MAKEDONIA TV kommt aus der AliveGR-Liste (als eigener Kanal hinzugefügt, weil der Name nicht zu „M.TV HD“ passt). Umsetzung: in `AliveGrSource` ein Alias `MAKEDONIA` → Key von „M.TV HD“ (laut `keys()` nur `M` – vorher prüfen), dann landen seine Streams als „alivegr“-Quelle bei M.TV HD statt als eigener Kanal. Danach rutschen die Nummern ab 016 um eins nach oben.
