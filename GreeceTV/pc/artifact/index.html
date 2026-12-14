@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Greece TV</title>
+<meta name="claude:search" content="Senderliste für griechisches Live-Fernsehen mit über 300 Kanälen in Gruppen wie Panelladika, Periferiaka und Diadiktyaka. Man sucht einen Sender, auch in Greeklish, merkt sich Favoriten und öffnet ihn auf der offiziellen Live-Seite oder bei YouTube. Dunkle Oberfläche im Stil einer TV-App mit Senderlogos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070b16;--side:#0b1222;--panel:#0f1729;--hi:#1b2540;--line:#ffffff14;--ink:#f2f5ff;--dim:#9aa6c3;--faint:#66728f;--blue:#2f6bff;--sky:#7fb0ff;--gold:#ffc53d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:230px minmax(0,360px) minmax(0,1fr);height:100vh}
+aside{background:var(--side);padding:18px 12px;overflow-y:auto;border-right:1px solid var(--line)}
+h1{font-size:22px;font-weight:800;margin:2px 10px 18px;letter-spacing:-.01em}
+h1 span{color:var(--sky)}
+.grp{display:flex;justify-content:space-between;gap:8px;width:100%;padding:11px 12px;border:0;border-radius:10px;background:none;text-align:start;font-weight:700;font-size:13px;cursor:pointer}
+.grp small{color:var(--faint);font-weight:600}
+.grp:hover{background:#ffffff0b}
+.grp[aria-current=true]{background:var(--ink);color:#0a0f1e}.grp[aria-current=true] small{color:#0a0f1e99}
+.grp:focus-visible,.ch:focus-visible,.act:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+#mid{background:var(--panel);display:flex;flex-direction:column;border-right:1px solid var(--line)}
+#q{margin:14px 12px 8px;padding:12px 14px;border-radius:10px;border:1px solid #ffffff1f;background:#0a1020;font-size:16px;outline:none}
+#q:focus{border-color:var(--sky)}
+#list{overflow-y:auto;padding:0 8px 24px;flex:1}
+.ch{display:flex;align-items:center;gap:11px;width:100%;padding:7px 8px;border:0;border-radius:10px;background:none;cursor:pointer;text-align:start;min-height:52px}
+.ch:hover{background:#ffffff0b}
+.ch[aria-selected=true]{background:var(--hi);box-shadow:inset 3px 0 var(--blue)}
+.no{width:28px;text-align:end;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums;flex:none}
+.tile{width:66px;height:38px;border-radius:7px;display:grid;place-items:center;background:#ffffff0c;flex:none;overflow:hidden}
+.tile i{width:100%;height:100%;background-size:1000% 800%;background-repeat:no-repeat}
+.tile.d{background:#e8ecf5}.tile.w i{filter:brightness(0) invert(1)}
+.tile b{font-size:10px;color:var(--dim);padding:2px;text-align:center;line-height:1.1}
+.nm{flex:1;font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.star{color:var(--gold);font-size:13px}
+main{overflow-y:auto;padding:34px 40px;display:flex;flex-direction:column;gap:22px}
+#hero{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+#hero .tile{width:240px;height:135px;border-radius:16px}
+#hero h2{font-size:40px;line-height:1.05;margin:0 0 8px;font-weight:800}
+#hero p{margin:0;color:var(--dim)}
+.acts{display:flex;flex-wrap:wrap;gap:12px}
+.act{color:var(--ink);display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:12px 20px;border-radius:12px;border:0;background:var(--hi);text-decoration:none;font-weight:700;cursor:pointer}
+.act.main{background:var(--blue);color:#fff}
+.act:hover{filter:brightness(1.15)}
+.act small{font-weight:600;opacity:.75}
+.note{color:var(--dim);font-size:14px;max-width:62ch;margin:0}
+.url{font-size:12px;color:var(--faint);overflow-wrap:anywhere}
+#empty{color:var(--dim)}
+.tip{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;color:var(--faint);font-size:13px;max-width:70ch}
+@media(max-width:900px){
+  #app{grid-template-columns:1fr;height:auto}
+  aside{display:flex;gap:6px;overflow-x:auto;padding:12px;border:0}
+  h1{display:none}.grp{width:auto;flex:none;white-space:nowrap}
+  #mid{border:0}#list{max-height:46vh}
+  main{padding:22px 16px}#hero .tile{width:160px;height:90px}#hero h2{font-size:30px}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside><h1>Greece<span> TV</span></h1><nav id="groups" aria-label="Gruppen"></nav></aside>
+  <section id="mid"><input id="q" type="search" placeholder="Suchen – auch Greeklish" autocomplete="off" aria-label="Sender suchen"><div id="list" role="listbox" aria-label="Sender"></div></section>
+  <main id="detail"><p id="empty">Senderliste wird geladen …</p></main>
+</div>
+<script>
+{
+const GROUP_ORDER=["ΠΑΝΕΛΛΑΔΙΚΑ","ΠΕΡΙΦΕΡΕΙΑΚΑ","ΔΙΑΔΙΚΤΥΑΚΑ","ΤΑΙΝΙΕΣ"];
+const FAV='★ Favoriten';
+const G={'α':'a','β':'v','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'8','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','ς':'s','τ':'t','υ':'i','φ':'f','χ':'x','ψ':'ps','ω':'o'};
+const GP=[['ου','@'],['αυ','av'],['ευ','ev'],['μπ','b'],['ντ','d'],['γκ','g'],['γγ','g'],['γχ','gx']];
+const LP=[['th','8'],['ch','x'],['ph','f'],['ks','x'],['w','o'],['y','i'],['h','i'],['c','k'],['q','k'],['ou','@'],['eu','ev'],['au','av'],['ef','ev'],['af','av'],['u','i'],['@','u'],['ei','i'],['oi','i'],['ui','i'],['ai','e'],['mp','b'],['nt','d'],['gk','g'],['gg','g'],['ng','g'],['b','v']];
+const key=s=>{let t=s.normalize('NFD').replace(/\p{M}+/gu,'').toLowerCase();for(const[a,b]of GP)t=t.split(a).join(b);t=[...t].map(c=>G[c]??c).join('');for(const[a,b]of LP)t=t.split(a).join(b);return t.replace(/(.)\1+/g,'$1').replace(/[^a-z0-9]+/g,' ').trim()};
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const store={get(k,d){try{const v=localStorage.getItem('gtv.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('gtv.'+k,JSON.stringify(v))}catch(e){}}};
+const $=id=>document.getElementById(id);
+
+let CH=[],groups=[],group=store.get('group',null),query='',sel=null,shown=[];
+let favs=new Set(store.get('favs',[]));
+
+// Logos sit in sprite sheets of 10 × 8 cells (sprites/sN.webp).
+const tile=c=>{
+  if(!c.sp)return `<div class="tile"><b>${esc(c.n)}</b></div>`;
+  const [s,x,y]=c.sp;
+  const cls=(c.d&&!c.bg?' d':'')+(c.w?' w':'');
+  const st=c.bg?` style="background:${esc(c.bg)}"`:'';
+  return `<div class="tile${cls}"${st}><i style="background-image:url(sprites/s${s}.webp);background-position:${x/9*100}% ${y/7*100}%"></i></div>`;
+};
+
+function renderGroups(){
+  const all=(favs.size?[FAV]:[]).concat(groups);
+  $('groups').innerHTML=all.map(g=>{
+    const n=g===FAV?favs.size:CH.filter(c=>c.g===g).length;
+    return `<button class="grp" data-g="${esc(g)}" aria-current="${g===group&&!query}"><span>${esc(g)}</span><small>${n}</small></button>`;
+  }).join('');
+}
+function renderList(){
+  const q=key(query);
+  shown=q.length>=2?CH.filter(c=>q.split(' ').every(w=>c.k.includes(w)))
+       :group===FAV?CH.filter(c=>favs.has(c.n)):CH.filter(c=>c.g===group);
+  $('list').innerHTML=shown.length?shown.map(c=>`<button class="ch" role="option" data-no="${c.no}" aria-selected="${c===sel}">
+     <span class="no">${c.no}</span>${tile(c)}<span class="nm">${esc(c.n)}</span>${favs.has(c.n)?'<span class="star" aria-label="Favorit">★</span>':''}</button>`).join('')
+    :`<p style="color:var(--dim);padding:12px">Keine Treffer für „${esc(query)}“</p>`;
+}
+function renderDetail(){
+  const c=sel; if(!c){$('detail').innerHTML='<p id="empty">Wähle links einen Sender.</p>';return}
+  const live=c.links.find(l=>l.t==='live'), yt=c.links.find(l=>l.t==='yt');
+  const acts=[];
+  if(live)acts.push(`<a class="act main" href="${esc(live.u)}" target="_blank" rel="noopener">▶ Live ansehen <small>${esc(live.l)}</small></a>`);
+  if(yt)acts.push(`<a class="act${live?'':' main'}" href="${esc(yt.u)}" target="_blank" rel="noopener">▶ Auf YouTube ansehen</a>`);
+  if(c.stream){
+    acts.push(`<button class="act" id="copy">Stream-URL kopieren <small>für VLC</small></button>`);
+    acts.push(`<a class="act" href="${esc(c.stream)}" target="_blank" rel="noopener">Stream direkt öffnen <small>Safari</small></a>`);
+  }
+  acts.push(`<button class="act" id="fav">${favs.has(c.n)?'★ Aus Favoriten entfernen':'☆ Zu Favoriten'}</button>`);
+  const note=live?'Öffnet die offizielle Live-Seite des Senders in einem neuen Tab.'
+    :yt?'Öffnet den Live-Kanal auf YouTube in einem neuen Tab.'
+    :'Dieser Sender hat keine eigene Live-Seite. In VLC: Medien → Netzwerkstream öffnen → URL einfügen. Safari spielt den Stream auch direkt ab.';
+  $('detail').innerHTML=`<div id="hero">${tile(c)}<div><h2>${esc(c.n)}</h2><p>${c.no} · ${esc(c.g)}</p></div></div>
+    <div class="acts">${acts.join('')}</div><p class="note">${note}</p>
+    ${c.stream?`<p class="url">${esc(c.stream)}</p>`:''}
+    <p class="tip">Tastatur: ↑ ↓ wählt den Sender · / springt in die Suche · Nummer tippen springt zum Sender. Manche Sender sind nur aus Griechenland empfangbar.</p>`;
+  const cp=$('copy');
+  if(cp)cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(c.stream);cp.firstChild.textContent='Kopiert ✓ '}catch(e){cp.firstChild.textContent='Bitte URL unten markieren '}});
+  $('fav').addEventListener('click',()=>{favs.has(c.n)?favs.delete(c.n):favs.add(c.n);store.set('favs',[...favs]);renderGroups();renderList();renderDetail()});
+}
+function select(c){
+  sel=c;store.set('last',c.n);
+  document.querySelectorAll('.ch').forEach(b=>{const on=+b.dataset.no===c.no;b.setAttribute('aria-selected',on);if(on)b.scrollIntoView({block:'nearest'})});
+  renderDetail();
+}
+function setGroup(g){group=g;query='';$('q').value='';store.set('group',g);renderGroups();renderList()}
+
+$('groups').addEventListener('click',e=>{const b=e.target.closest('.grp');if(b)setGroup(b.dataset.g)});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.ch');if(b)select(CH[+b.dataset.no-1])});
+$('q').addEventListener('input',e=>{query=e.target.value;renderGroups();renderList()});
+let digits='',dt;
+document.addEventListener('keydown',e=>{
+  if(e.target===$('q')){if(e.key==='Enter'&&shown[0])select(shown[0]);if(e.key==='Escape'){$('q').value='';query='';renderGroups();renderList()}return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    if(!shown.length)return;e.preventDefault();
+    let i=shown.indexOf(sel);i=i<0?0:(i+(e.key==='ArrowDown'?1:-1)+shown.length)%shown.length;select(shown[i]);
+  }else if(e.key==='/'){e.preventDefault();$('q').focus()}
+  else if(/^[0-9]$/.test(e.key)){digits+=e.key;clearTimeout(dt);dt=setTimeout(()=>{const c=CH[+digits-1];digits='';if(c){if(c.g!==group)setGroup(c.g);select(c)}},900)}
+});
+
+fetch('channels.json').then(r=>r.json()).then(data=>{
+  CH=data.map((c,i)=>Object.assign(c,{no:i+1,k:key(c.n+' '+c.g)}));
+  groups=[...new Set(CH.map(c=>c.g))].sort((a,b)=>{const x=GROUP_ORDER.indexOf(a),y=GROUP_ORDER.indexOf(b);return(x<0?99:x)-(y<0?99:y)});
+  if(!group||(group!==FAV&&!groups.includes(group))||(group===FAV&&!favs.size))group=groups[0];
+  renderGroups();renderList();
+  const last=CH.find(c=>c.n===store.get('last',''));
+  if(last){if(last.g!==group&&group!==FAV)setGroup(last.g);select(last)}else select(shown[0]);
+}).catch(()=>{$('detail').innerHTML='<p id="empty">Die Senderliste konnte nicht geladen werden. Seite neu laden.</p>'});
+}
+</script>
+</body>
+</html>
