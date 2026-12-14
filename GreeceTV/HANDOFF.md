@@ -110,3 +110,7 @@ New tab after Live TV. Code: `vod/` (Vod.kt, WebCatalog.kt, YouTubeCatalog.kt, V
 - Search: first item "Suchen" in the VOD side column; searches all providers' shows + newest episodes. `data/Greeklish.kt` builds a lossy key so Greek and Greeklish meet (camping/kampingk/Κάμπινγκ → "kavig", 8essalonikh/Θεσσαλονίκη, boulh/Βουλή …); also used by the channel search tab (all words must match).
 - MEGA: shows without a usable link text get og:title/og:image from their page (Κάμπινγκ instead of "Kampingk"); episodes follow "Περισσότερα" → /episodes?id=…&type=… and /episodes/page/N/ (Κάμπινγκ: all 29 instead of 24).
 - Not device-tested (no emulator credits).
+
+## Für den nächsten Build (noch NICHT umgesetzt)
+
+- **015 MAKEDONIA TV entfernen** – ist derselbe Sender wie **011 M.TV HD**. MAKEDONIA TV kommt aus der AliveGR-Liste (als eigener Kanal hinzugefügt, weil der Name nicht zu „M.TV HD“ passt). Umsetzung: in `AliveGrSource` ein Alias `MAKEDONIA` → Key von „M.TV HD“ (`MTV`), dann landen seine Streams als „alivegr“-Quelle bei M.TV HD statt als eigener Kanal. Danach rutschen die Nummern ab 016 um eins nach oben.
